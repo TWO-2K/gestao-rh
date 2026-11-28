@@ -120,13 +120,14 @@ export function VagaRowActions({
 
   function alternarSuspensao() {
     startTransition(async () => {
-      setSuspensaOtimista(!suspensa);
-      const result = await alterarSuspensaoVaga(vagaId, !suspensa);
+      const novaSuspensa = !suspensaOtimista;
+      setSuspensaOtimista(novaSuspensa);
+      const result = await alterarSuspensaoVaga(vagaId, novaSuspensa);
       if (result.error) {
         toast.error(result.error);
         return;
       }
-      toast.success(suspensa ? "Vaga reativada" : "Vaga suspensa");
+      toast.success(novaSuspensa ? "Vaga suspensa" : "Vaga reativada");
       router.refresh();
     });
   }

@@ -43,5 +43,10 @@ next-env.d.ts
 # playwright mcp debug artifacts
 .playwright-mcp/
 
+# playwright test runner
+/test-results/
+/playwright-report/
+/playwright/.cache/
+
 .vercel
 .env*

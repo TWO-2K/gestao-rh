@@ -32,6 +32,7 @@ export async function updateSession(request: NextRequest) {
   if (!data?.claims && !isAuthRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    url.searchParams.set("motivo", "sessao-expirada");
     return NextResponse.redirect(url);
   }
 

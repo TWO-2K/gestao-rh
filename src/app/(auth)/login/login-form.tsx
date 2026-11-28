@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -35,6 +35,8 @@ type FormValues = z.infer<typeof schema>;
 
 export function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const sessaoExpirada = searchParams.get("motivo") === "sessao-expirada";
   const [emailLembrado] = useState(
     () => (typeof window !== "undefined" && localStorage.getItem(EMAIL_LEMBRADO_KEY)) || ""
   );
@@ -77,6 +79,11 @@ export function LoginForm() {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
+          {sessaoExpirada && (
+            <p className="text-sm text-muted-foreground">
+              Sua sessão expirou. Faça login novamente.
+            </p>
+          )}
           <div className="flex flex-col gap-2">
             <Label htmlFor="email">E-mail</Label>
             <Input
