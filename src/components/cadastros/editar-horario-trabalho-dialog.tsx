@@ -27,7 +27,15 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-export function EditarHorarioTrabalhoDialog({ id, nome }: { id: string; nome: string }) {
+export function EditarHorarioTrabalhoDialog({
+  id,
+  nome,
+  podeExcluir = true,
+}: {
+  id: string;
+  nome: string;
+  podeExcluir?: boolean;
+}) {
   const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -72,14 +80,16 @@ export function EditarHorarioTrabalhoDialog({ id, nome }: { id: string; nome: st
           <Pencil className="size-4" />
           Editar
         </Button>
-        <Button
-          variant="outline"
-          size="icon-sm"
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-          onClick={() => setDeleteOpen(true)}
-        >
-          <Trash2 className="size-4" />
-        </Button>
+        {podeExcluir && (
+          <Button
+            variant="outline"
+            size="icon-sm"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            onClick={() => setDeleteOpen(true)}
+          >
+            <Trash2 className="size-4" />
+          </Button>
+        )}
       </div>
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>

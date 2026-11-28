@@ -124,6 +124,24 @@ export async function criarCargo(nome: string, setorIds: string[]) {
   return { error: null };
 }
 
+export async function excluirCargo(id: string) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("cargos").delete().eq("id", id);
+  if (error) {
+    if (error.code === "23503") {
+      console.error("excluirCargo: violação de FK", error);
+      return {
+        error: "Não é possível excluir: este cargo está em uso por vagas.",
+      };
+    }
+    console.error("excluirCargo: falha ao excluir cargo", error);
+    return { error: error.message };
+  }
+  revalidatePath("/cadastros");
+  updateTag("cargos");
+  return { error: null };
+}
+
 export async function atualizarCargo(id: string, nome: string, setorIds: string[]) {
   if (!nome.trim()) return { error: "Informe o nome do cargo" };
   if (setorIds.length === 0) return { error: "Selecione ao menos um setor" };

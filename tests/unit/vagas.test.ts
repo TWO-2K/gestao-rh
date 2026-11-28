@@ -1,0 +1,468 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createSupabaseMock } from "./mocks/supabase";
+
+const serverMock = vi.hoisted(() => ({ createClient: vi.fn() }));
+const adminMock = vi.hoisted(() => ({ createAdminClient: vi.fn() }));
+const pushMock = vi.hoisted(() => ({
+  enviarPush: vi.fn().mockResolvedValue(undefined),
+  enviarPushPorPapel: vi.fn().mockResolvedValue(undefined),
+}));
+const cacheMock = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
+
+vi.mock("@/lib/supabase/server", () => serverMock);
+vi.mock("@/lib/supabase/admin", () => adminMock);
+vi.mock("@/lib/push", () => pushMock);
+vi.mock("next/cache", () => cacheMock);
+
+import {
+  solicitarVaga,
+  atualizarMinhaSolicitacao,
+  criarVaga,
+  atualizarVaga,
+  alterarSituacaoVaga,
+  aprovarVaga,
+  rejeitarVaga,
+  cancelarVaga,
+  atualizarStatusExperiencia,
+  assumirVaga,
+  liberarVaga,
+  alterarSuspensaoVaga,
+} from "@/lib/actions/vagas";
+
+const CARGO_ID = "11111111-1111-4111-8111-111111111111";
+const SETOR_ID = "22222222-2222-4222-9222-222222222222";
+const UNIDADE_ID = "33333333-3333-4333-8333-333333333333";
+
+function valoresVagaForm(overrides: Partial<Record<string, unknown>> = {}) {
+  return {
+    unidade_id: UNIDADE_ID,
+    cargo_id: CARGO_ID,
+    setor_id: SETOR_ID,
+    horario_trabalho_id: "",
+    gestor_id: "",
+    motivo: "substituicao" as const,
+    justificativa: "",
+    data_abertura: "2026-01-01",
+    sla_dias: 20,
+    numero_senior: "",
+    candidato_aprovado: "",
+    data_fechamento: "",
+    data_admissao: "",
+    observacoes: "",
+    ...overrides,
+  };
+}
+
+function valoresSolicitacao(motivo: "substituicao" | "aumento_de_quadro") {
+  return {
+    cargo_id: CARGO_ID,
+    setor_id: SETOR_ID,
+    motivo,
+    horario_trabalho_id: "",
+    justificativa: "",
+  };
+}
+
+describe("solicitarVaga", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("rejeita dados inválidos sem chamar o banco", async () => {
+    serverMock.createClient.mockResolvedValue(createSupabaseMock().supabase);
+
+    const result = await solicitarVaga({
+      ...valoresSolicitacao("substituicao"),
+      cargo_id: "não-é-uuid",
+    });
+
+    expect(result.error).toBeTruthy();
+  });
+
+  it("recusa quando a conta não está vinculada a um funcionário", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ data: { funcionario_id: null } }); // profiles
+
+    const result = await solicitarVaga(valoresSolicitacao("substituicao"));
+
+    expect(result.error).toMatch(/não está vinculada/i);
+  });
+
+  it("motivo 'aumento_de_quadro' nasce pendente_aprovacao e notifica admin + diretoria", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ data: { funcionario_id: "func-1" } }); // profiles
+    mock.queueResult({ data: { unidade_id: "unidade-1" } }); // funcionarios
+    mock.queueResult({ data: { id: "vaga-1", numero: 42, cargos: { nome: "Analista" } } }); // insert .select().single()
+
+    const result = await solicitarVaga(valoresSolicitacao("aumento_de_quadro"));
+
+    expect(result.error).toBeNull();
+    expect(mock.inserts[0].payload).toMatchObject({ situacao: "pendente_aprovacao" });
+    expect(mock.rpc).toHaveBeenCalledWith(
+      "fn_notificar_por_papel",
+      expect.objectContaining({ p_papel: "admin" })
+    );
+    expect(mock.rpc).toHaveBeenCalledWith(
+      "fn_notificar_por_papel",
+      expect.objectContaining({ p_papel: "diretoria" })
+    );
+    expect(pushMock.enviarPushPorPapel).toHaveBeenCalled();
+  });
+
+  it("motivo 'substituicao' nasce em_aberto e não notifica diretoria", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ data: { funcionario_id: "func-1" } });
+    mock.queueResult({ data: { unidade_id: "unidade-1" } });
+    mock.queueResult({ data: { id: "vaga-2", numero: 43, cargos: { nome: "Almoxarife" } } });
+
+    const result = await solicitarVaga(valoresSolicitacao("substituicao"));
+
+    expect(result.error).toBeNull();
+    expect(mock.inserts[0].payload).toMatchObject({ situacao: "em_aberto" });
+    expect(mock.rpc).not.toHaveBeenCalled();
+    expect(pushMock.enviarPushPorPapel).not.toHaveBeenCalled();
+  });
+});
+
+describe("alterarSituacaoVaga", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("exige data de admissão e candidato aprovado para fechar, sem tocar no banco", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+
+    const result = await alterarSituacaoVaga("vaga-1", "fechado", {});
+
+    expect(result.error).toMatch(/data de admissão/i);
+    expect(mock.supabase.from).not.toHaveBeenCalled();
+  });
+
+  it("fecha com sucesso quando admissão e candidato são informados", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ data: { situacao: "em_aberto", gestor_id: null, numero: 1, cargos: null } });
+    mock.queueResult({ error: null });
+
+    const result = await alterarSituacaoVaga("vaga-1", "fechado", {
+      data_admissao: "2026-01-10",
+      candidato_aprovado: "Maria",
+    });
+
+    expect(result.error).toBeNull();
+    expect(mock.updates[0].payload).toMatchObject({
+      situacao: "fechado",
+      candidato_aprovado: "Maria",
+    });
+  });
+});
+
+describe("aprovarVaga", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("recusa quando o usuário não é admin/diretoria", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ data: { papel: "recrutador" } });
+
+    const result = await aprovarVaga("vaga-1");
+
+    expect(result.error).toMatch(/sem permissão/i);
+  });
+});
+
+describe("assumirVaga / liberarVaga", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("assumirVaga recusa quem não é recrutador", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ data: { papel: "gestor" } });
+
+    const result = await assumirVaga("vaga-1");
+
+    expect(result.error).toMatch(/sem permissão/i);
+  });
+
+  it("assumirVaga informa quando outro recrutador já assumiu (corrida)", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ data: { papel: "recrutador" } }); // exigirRecrutador
+    mock.queueResult({ data: null }); // update().eq().is().select().maybeSingle() -> ninguém elegível
+
+    const result = await assumirVaga("vaga-1");
+
+    expect(result.error).toMatch(/já foi assumida/i);
+  });
+
+  it("liberarVaga recusa quem não é o recrutador responsável", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ data: { papel: "recrutador" } }); // exigirRecrutador
+    mock.queueResult({ data: null }); // update().eq(id).eq(recrutador_id=user).maybeSingle() -> não bateu
+
+    const result = await liberarVaga("vaga-1");
+
+    expect(result.error).toMatch(/não pode liberar/i);
+  });
+});
+
+describe("alterarSuspensaoVaga", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("ao reativar (suspensa=false), limpa o motivo_suspensao", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ error: null });
+
+    const result = await alterarSuspensaoVaga("vaga-1", false, "ignorado ao reativar");
+
+    expect(result.error).toBeNull();
+    expect(mock.updates[0].payload).toEqual({ suspensa: false, motivo_suspensao: null });
+  });
+
+  it("ao suspender, grava o motivo informado", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ error: null });
+
+    const result = await alterarSuspensaoVaga("vaga-1", true, "aguardando orçamento");
+
+    expect(result.error).toBeNull();
+    expect(mock.updates[0].payload).toEqual({
+      suspensa: true,
+      motivo_suspensao: "aguardando orçamento",
+    });
+  });
+});
+
+describe("criarVaga", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("nasce sempre em_aberto, independente do motivo, e grava o recrutador autenticado", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ error: null }); // insert direto (sem select)
+
+    const result = await criarVaga(valoresVagaForm({ motivo: "aumento_de_quadro" }));
+
+    expect(result.error).toBeNull();
+    expect(mock.inserts[0].payload).toMatchObject({
+      situacao: "em_aberto",
+      recrutador_id: "user-1",
+    });
+  });
+
+  it("rejeita dados inválidos sem tocar no banco", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+
+    const result = await criarVaga(valoresVagaForm({ unidade_id: "não-é-uuid" }));
+
+    expect(result.error).toBeTruthy();
+    expect(mock.supabase.from).not.toHaveBeenCalled();
+  });
+});
+
+describe("atualizarVaga", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("atualiza sem fechar e não notifica ninguém", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ data: { situacao: "em_aberto", gestor_id: "func-1", numero: 1, cargos: null } }); // vagaAnterior
+    mock.queueResult({ error: null }); // update
+
+    const result = await atualizarVaga("vaga-1", valoresVagaForm());
+
+    expect(result.error).toBeNull();
+    expect(mock.updates[0].payload).not.toHaveProperty("situacao");
+    expect(adminMock.createAdminClient).not.toHaveBeenCalled();
+  });
+
+  it("ao fechar com admissão e candidato, notifica o gestor via client admin", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({
+      data: { situacao: "em_aberto", gestor_id: "func-1", numero: 7, cargos: { nome: "Caixa" } },
+    }); // vagaAnterior
+    mock.queueResult({ error: null }); // update
+
+    const adminClientMock = createSupabaseMock();
+    adminMock.createAdminClient.mockReturnValue(adminClientMock.supabase);
+    adminClientMock.queueResult({ data: { id: "profile-gestor-1" } }); // profiles via admin
+
+    const result = await atualizarVaga(
+      "vaga-1",
+      valoresVagaForm({
+        data_fechamento: "2026-02-01",
+        data_admissao: "2026-02-01",
+        candidato_aprovado: "João",
+      })
+    );
+
+    expect(result.error).toBeNull();
+    expect(mock.updates[0].payload).toMatchObject({ situacao: "fechado" });
+    expect(mock.rpc).toHaveBeenCalledWith(
+      "fn_criar_notificacao",
+      expect.objectContaining({ p_destinatario_id: "profile-gestor-1", p_tipo: "vaga_fechada" })
+    );
+    expect(pushMock.enviarPush).toHaveBeenCalledWith(
+      "profile-gestor-1",
+      expect.objectContaining({ titulo: "Vaga fechada com sucesso" })
+    );
+  });
+
+  it("rejeita dados inválidos sem tocar no banco", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+
+    const result = await atualizarVaga("vaga-1", valoresVagaForm({ sla_dias: 0 }));
+
+    expect(result.error).toBeTruthy();
+    expect(mock.supabase.from).not.toHaveBeenCalled();
+  });
+});
+
+describe("atualizarMinhaSolicitacao", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("atualiza com sucesso enquanto ainda não foi tratada pelo RH", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ data: { id: "vaga-1" } });
+
+    const result = await atualizarMinhaSolicitacao("vaga-1", valoresSolicitacao("substituicao"));
+
+    expect(result.error).toBeNull();
+  });
+
+  it("recusa quando o RH já começou a tratar a solicitação (nenhuma linha afetada)", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ data: null });
+
+    const result = await atualizarMinhaSolicitacao("vaga-1", valoresSolicitacao("substituicao"));
+
+    expect(result.error).toMatch(/já está sendo tratada/i);
+  });
+});
+
+describe("rejeitarVaga", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("recusa quando o usuário não é admin/diretoria", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ data: { papel: "gestor" } });
+
+    const result = await rejeitarVaga("vaga-1", "orçamento cancelado");
+
+    expect(result.error).toMatch(/sem permissão/i);
+  });
+
+  it("concatena o motivo às observações e notifica o gestor", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ data: { papel: "admin" } }); // exigirAdmin
+    mock.queueResult({
+      data: {
+        observacoes: "obs antiga",
+        gestor_id: "func-1",
+        numero: 9,
+        cargos: { nome: "Vendedor" },
+      },
+    }); // busca da vaga
+    mock.queueResult({ error: null }); // update
+    mock.queueResult({ data: { id: "profile-gestor-2" } }); // profiles (mesmo client, não admin)
+
+    const result = await rejeitarVaga("vaga-1", "  orçamento cancelado  ");
+
+    expect(result.error).toBeNull();
+    expect(mock.updates[0].payload).toMatchObject({
+      situacao: "rejeitado",
+      observacoes: "obs antiga\nRejeitado pela diretoria: orçamento cancelado",
+    });
+    expect(mock.rpc).toHaveBeenCalledWith(
+      "fn_criar_notificacao",
+      expect.objectContaining({ p_destinatario_id: "profile-gestor-2", p_tipo: "vaga_rejeitada" })
+    );
+  });
+});
+
+describe("cancelarVaga", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("concatena o motivo às observações e notifica o gestor via client admin", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({
+      data: { observacoes: null, gestor_id: "func-1", numero: 15, cargos: { nome: "Estoquista" } },
+    }); // busca da vaga
+    mock.queueResult({ error: null }); // update
+
+    const adminClientMock = createSupabaseMock();
+    adminMock.createAdminClient.mockReturnValue(adminClientMock.supabase);
+    adminClientMock.queueResult({ data: { id: "profile-gestor-3" } });
+
+    const result = await cancelarVaga("vaga-1", "vaga não é mais necessária");
+
+    expect(result.error).toBeNull();
+    expect(mock.updates[0].payload).toMatchObject({
+      situacao: "cancelado",
+      observacoes: "Cancelado: vaga não é mais necessária",
+    });
+    expect(mock.rpc).toHaveBeenCalledWith(
+      "fn_criar_notificacao",
+      expect.objectContaining({ p_destinatario_id: "profile-gestor-3", p_tipo: "vaga_cancelada" })
+    );
+  });
+});
+
+describe("atualizarStatusExperiencia", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("período 1 grava experiencia_1_status", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ error: null });
+
+    const result = await atualizarStatusExperiencia("vaga-1", 1, "aprovado");
+
+    expect(result.error).toBeNull();
+    expect(mock.updates[0].payload).toEqual({ experiencia_1_status: "aprovado" });
+  });
+
+  it("período 2 grava experiencia_2_status", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ error: null });
+
+    const result = await atualizarStatusExperiencia("vaga-1", 2, "reprovado");
+
+    expect(result.error).toBeNull();
+    expect(mock.updates[0].payload).toEqual({ experiencia_2_status: "reprovado" });
+  });
+});

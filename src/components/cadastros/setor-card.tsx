@@ -34,12 +34,14 @@ export function SetorCard({
   cargosCount,
   vagasAbertasCount,
   somenteLeitura = false,
+  podeExcluir = true,
 }: {
   id: string;
   nome: string;
   cargosCount: number;
   vagasAbertasCount: number;
   somenteLeitura?: boolean;
+  podeExcluir?: boolean;
 }) {
   const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
@@ -110,14 +112,16 @@ export function SetorCard({
                 <Pencil className="size-4" />
                 Editar
               </Button>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => setDeleteOpen(true)}
-              >
-                <Trash2 className="size-4" />
-              </Button>
+              {podeExcluir && (
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              )}
             </div>
           )}
         </CardContent>

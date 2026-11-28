@@ -45,3 +45,21 @@ export async function alternarAtivoUnidade(id: string, ativo: boolean) {
   updateTag("unidades");
   return { error: null };
 }
+
+export async function excluirUnidade(id: string) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("unidades").delete().eq("id", id);
+  if (error) {
+    if (error.code === "23503") {
+      console.error("excluirUnidade: violação de FK", error);
+      return {
+        error: "Não é possível excluir: esta unidade está em uso por vagas ou funcionários.",
+      };
+    }
+    console.error("excluirUnidade: falha ao excluir unidade", error);
+    return { error: error.message };
+  }
+  revalidatePath("/cadastros");
+  updateTag("unidades");
+  return { error: null };
+}

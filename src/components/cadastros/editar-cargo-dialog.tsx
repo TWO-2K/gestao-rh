@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Pencil } from "lucide-react";
-import { atualizarCargo } from "@/lib/actions/cargos";
+import { Pencil, Trash2 } from "lucide-react";
+import { atualizarCargo, excluirCargo } from "@/lib/actions/cargos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,6 +16,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 type Opcao = { id: string; nome: string };
 
@@ -24,14 +34,17 @@ export function EditarCargoDialog({
   nome,
   setorIds,
   setores,
+  podeExcluir = true,
 }: {
   id: string;
   nome: string;
   setorIds: string[];
   setores: Opcao[];
+  podeExcluir?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [nomeEditado, setNomeEditado] = useState(nome);
   const [setorIdsEditados, setSetorIdsEditados] = useState<string[]>(setorIds);
   const [submitting, setSubmitting] = useState(false);
@@ -56,20 +69,42 @@ export function EditarCargoDialog({
     router.refresh();
   }
 
+  async function handleExcluir() {
+    const result = await excluirCargo(id);
+    if (result.error) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success("Cargo excluído");
+    router.refresh();
+  }
+
   return (
     <>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => {
-          setNomeEditado(nome);
-          setSetorIdsEditados(setorIds);
-          setOpen(true);
-        }}
-      >
-        <Pencil className="size-4" />
-        Editar
-      </Button>
+      <div className="flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setNomeEditado(nome);
+            setSetorIdsEditados(setorIds);
+            setOpen(true);
+          }}
+        >
+          <Pencil className="size-4" />
+          Editar
+        </Button>
+        {podeExcluir && (
+          <Button
+            variant="outline"
+            size="icon-sm"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            onClick={() => setDeleteOpen(true)}
+          >
+            <Trash2 className="size-4" />
+          </Button>
+        )}
+      </div>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
@@ -115,6 +150,24 @@ export function EditarCargoDialog({
           </form>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir cargo?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta ação remove o cargo &quot;{nome}&quot; permanentemente. Cargos vinculados a
+              vagas não podem ser excluídos.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={handleExcluir}>
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
