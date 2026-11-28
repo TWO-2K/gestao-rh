@@ -14,7 +14,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
 
-  const body = await request.json();
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Payload JSON inválido" }, { status: 400 });
+  }
+
   const { destinatario_id, titulo, mensagem, url } = body as {
     destinatario_id?: string;
     titulo?: string;
@@ -26,6 +32,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Payload inválido" }, { status: 400 });
   }
 
-  await enviarPush(destinatario_id, { titulo, mensagem, url });
+  try {
+    await enviarPush(destinatario_id, { titulo, mensagem, url });
+  } catch (err) {
+    console.error("cron/notificar-push: falha ao enviar push", err);
+    return NextResponse.json({ error: "Falha ao enviar push" }, { status: 502 });
+  }
+
   return NextResponse.json({ ok: true });
 }

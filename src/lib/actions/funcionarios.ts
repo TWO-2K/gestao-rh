@@ -18,7 +18,10 @@ export async function criarFuncionario(
     email: email.trim().toLowerCase() || null,
     eh_gestor: ehGestor,
   });
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("criarFuncionario: falha ao inserir funcionário", error);
+    return { error: error.message };
+  }
   revalidatePath("/cadastros");
   updateTag("funcionarios");
   return { error: null };
@@ -43,7 +46,10 @@ export async function atualizarFuncionario(
       eh_gestor: ehGestor,
     })
     .eq("id", id);
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("atualizarFuncionario: falha ao atualizar funcionário", error);
+    return { error: error.message };
+  }
 
   // Se este funcionário já tem um usuário do sistema vinculado (profiles.funcionario_id),
   // o e-mail de login (auth.users) precisa acompanhar o e-mail do funcionário — senão o
@@ -60,7 +66,10 @@ export async function atualizarFuncionario(
         email: emailNormalizado,
         email_confirm: true,
       });
-      if (errAuth) return { error: `Funcionário salvo, mas o e-mail de login não foi atualizado: ${errAuth.message}` };
+      if (errAuth) {
+        console.error("atualizarFuncionario: falha ao atualizar e-mail de login", errAuth);
+        return { error: `Funcionário salvo, mas o e-mail de login não foi atualizado: ${errAuth.message}` };
+      }
       updateTag("profiles");
     }
   }
@@ -74,8 +83,12 @@ export async function atualizarFuncionario(
 export async function alternarAtivoFuncionario(id: string, ativo: boolean) {
   const supabase = await createClient();
   const { error } = await supabase.from("funcionarios").update({ ativo }).eq("id", id);
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("alternarAtivoFuncionario: falha ao atualizar funcionário", error);
+    return { error: error.message };
+  }
   revalidatePath("/cadastros");
+  revalidatePath("/usuarios");
   updateTag("funcionarios");
   return { error: null };
 }

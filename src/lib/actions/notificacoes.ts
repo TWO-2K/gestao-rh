@@ -38,7 +38,10 @@ export async function alterarTipoNotificacaoAtivo(tipo: TipoNotificacao, ativo: 
     { onConflict: "tipo" }
   );
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("alterarTipoNotificacaoAtivo: falha ao salvar configuração", error);
+    return { error: error.message };
+  }
   revalidatePath("/configuracoes");
   return { error: null };
 }
@@ -50,7 +53,10 @@ export async function marcarComoLida(id: string) {
     .update({ lida: true, lida_em: new Date().toISOString() })
     .eq("id", id);
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("marcarComoLida: falha ao atualizar notificação", error);
+    return { error: error.message };
+  }
   revalidatePath("/notificacoes");
   return { error: null };
 }
@@ -62,7 +68,10 @@ export async function marcarTodasComoLidas() {
     .update({ lida: true, lida_em: new Date().toISOString() })
     .eq("lida", false);
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("marcarTodasComoLidas: falha ao atualizar notificações", error);
+    return { error: error.message };
+  }
   revalidatePath("/notificacoes");
   return { error: null };
 }
@@ -88,7 +97,10 @@ export async function salvarPushSubscription(subscription: {
     { onConflict: "endpoint" }
   );
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("salvarPushSubscription: falha ao salvar subscription", error);
+    return { error: error.message };
+  }
   return { error: null };
 }
 
@@ -96,7 +108,10 @@ export async function removerPushSubscription(endpoint: string) {
   const supabase = await createClient();
   const { error } = await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("removerPushSubscription: falha ao remover subscription", error);
+    return { error: error.message };
+  }
   return { error: null };
 }
 

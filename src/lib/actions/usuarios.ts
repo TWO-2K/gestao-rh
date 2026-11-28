@@ -48,7 +48,10 @@ export async function criarUsuario(input: {
     .select("id, nome, email")
     .eq("id", input.funcionarioId)
     .single();
-  if (errFuncionario || !funcionario) return { error: "Funcionário não encontrado" };
+  if (errFuncionario || !funcionario) {
+    if (errFuncionario) console.error("criarUsuario: falha ao buscar funcionário", errFuncionario);
+    return { error: "Funcionário não encontrado" };
+  }
 
   const { data: jaPromovido } = await admin
     .from("profiles")
@@ -63,13 +66,19 @@ export async function criarUsuario(input: {
     email_confirm: true,
     user_metadata: { nome: funcionario.nome, papel: input.papel },
   });
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("criarUsuario: falha ao criar usuário de autenticação", error);
+    return { error: error.message };
+  }
 
   const { error: errProfile } = await admin
     .from("profiles")
     .update({ nome: funcionario.nome, papel: input.papel, funcionario_id: funcionario.id })
     .eq("id", data.user.id);
-  if (errProfile) return { error: errProfile.message };
+  if (errProfile) {
+    console.error("criarUsuario: falha ao atualizar profile", errProfile);
+    return { error: errProfile.message };
+  }
 
   if (input.unidadeIds.length > 0) {
     const rows = input.unidadeIds.map((unidade_id) => ({ profile_id: data.user.id, unidade_id }));
@@ -104,13 +113,19 @@ export async function atualizarUsuario(input: {
     .from("profiles")
     .update({ nome, papel: input.papel })
     .eq("id", input.id);
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("atualizarUsuario: falha ao atualizar profile", error);
+    return { error: error.message };
+  }
 
   await admin.from("profile_unidades").delete().eq("profile_id", input.id);
   if (input.unidadeIds.length > 0) {
     const rows = input.unidadeIds.map((unidade_id) => ({ profile_id: input.id, unidade_id }));
     const { error: errUnidades } = await admin.from("profile_unidades").insert(rows);
-    if (errUnidades) return { error: errUnidades.message };
+    if (errUnidades) {
+      console.error("atualizarUsuario: falha ao vincular unidades", errUnidades);
+      return { error: errUnidades.message };
+    }
   }
 
   revalidatePath("/usuarios");
@@ -126,7 +141,10 @@ export async function redefinirSenhaUsuario(id: string, novaSenha: string) {
 
   const admin = createAdminClient();
   const { error } = await admin.auth.admin.updateUserById(id, { password: novaSenha });
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("redefinirSenhaUsuario: falha ao atualizar senha", error);
+    return { error: error.message };
+  }
 
   revalidatePath("/usuarios");
   return { error: null };
@@ -140,7 +158,10 @@ export async function alternarBloqueioUsuario(id: string, bloquear: boolean) {
   const { error } = await admin.auth.admin.updateUserById(id, {
     ban_duration: bloquear ? "876000h" : "none",
   });
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("alternarBloqueioUsuario: falha ao atualizar bloqueio", error);
+    return { error: error.message };
+  }
 
   revalidatePath("/usuarios");
   return { error: null };

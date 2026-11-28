@@ -7,7 +7,10 @@ export async function criarSetor(nome: string) {
   if (!nome.trim()) return { error: "Informe o nome do setor" };
   const supabase = await createClient();
   const { error } = await supabase.from("setores").insert({ nome: nome.trim() });
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("criarSetor: falha ao inserir setor", error);
+    return { error: error.message };
+  }
   revalidatePath("/cadastros");
   updateTag("setores");
   return { error: null };
@@ -20,7 +23,10 @@ export async function atualizarSetor(id: string, nome: string) {
     .from("setores")
     .update({ nome: nome.trim() })
     .eq("id", id);
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("atualizarSetor: falha ao atualizar setor", error);
+    return { error: error.message };
+  }
   revalidatePath("/cadastros");
   updateTag("setores");
   return { error: null };
@@ -31,10 +37,12 @@ export async function excluirSetor(id: string) {
   const { error } = await supabase.from("setores").delete().eq("id", id);
   if (error) {
     if (error.code === "23503") {
+      console.error("excluirSetor: violação de FK", error);
       return {
         error: "Não é possível excluir: este setor está em uso por cargos ou vagas.",
       };
     }
+    console.error("excluirSetor: falha ao excluir setor", error);
     return { error: error.message };
   }
   revalidatePath("/cadastros");
@@ -46,7 +54,10 @@ export async function criarHorarioTrabalho(nome: string) {
   if (!nome.trim()) return { error: "Informe o nome do horário" };
   const supabase = await createClient();
   const { error } = await supabase.from("horarios_trabalho").insert({ nome: nome.trim() });
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("criarHorarioTrabalho: falha ao inserir horário", error);
+    return { error: error.message };
+  }
   revalidatePath("/cadastros");
   updateTag("horarios-trabalho");
   return { error: null };
@@ -59,7 +70,10 @@ export async function atualizarHorarioTrabalho(id: string, nome: string) {
     .from("horarios_trabalho")
     .update({ nome: nome.trim() })
     .eq("id", id);
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("atualizarHorarioTrabalho: falha ao atualizar horário", error);
+    return { error: error.message };
+  }
   revalidatePath("/cadastros");
   updateTag("horarios-trabalho");
   return { error: null };
@@ -70,10 +84,12 @@ export async function excluirHorarioTrabalho(id: string) {
   const { error } = await supabase.from("horarios_trabalho").delete().eq("id", id);
   if (error) {
     if (error.code === "23503") {
+      console.error("excluirHorarioTrabalho: violação de FK", error);
       return {
         error: "Não é possível excluir: este horário está em uso por vagas.",
       };
     }
+    console.error("excluirHorarioTrabalho: falha ao excluir horário", error);
     return { error: error.message };
   }
   revalidatePath("/cadastros");
@@ -90,12 +106,18 @@ export async function criarCargo(nome: string, setorIds: string[]) {
     .insert({ nome: nome.trim() })
     .select("id")
     .single();
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("criarCargo: falha ao inserir cargo", error);
+    return { error: error.message };
+  }
 
   const { error: vinculoError } = await supabase
     .from("cargo_setor")
     .insert(setorIds.map((setorId) => ({ cargo_id: cargo.id, setor_id: setorId })));
-  if (vinculoError) return { error: vinculoError.message };
+  if (vinculoError) {
+    console.error("criarCargo: falha ao vincular setores", vinculoError);
+    return { error: vinculoError.message };
+  }
 
   revalidatePath("/cadastros");
   updateTag("cargos");
@@ -108,18 +130,27 @@ export async function atualizarCargo(id: string, nome: string, setorIds: string[
   const supabase = await createClient();
 
   const { error } = await supabase.from("cargos").update({ nome: nome.trim() }).eq("id", id);
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("atualizarCargo: falha ao atualizar cargo", error);
+    return { error: error.message };
+  }
 
   const { error: deleteError } = await supabase
     .from("cargo_setor")
     .delete()
     .eq("cargo_id", id);
-  if (deleteError) return { error: deleteError.message };
+  if (deleteError) {
+    console.error("atualizarCargo: falha ao remover vínculos antigos", deleteError);
+    return { error: deleteError.message };
+  }
 
   const { error: vinculoError } = await supabase
     .from("cargo_setor")
     .insert(setorIds.map((setorId) => ({ cargo_id: id, setor_id: setorId })));
-  if (vinculoError) return { error: vinculoError.message };
+  if (vinculoError) {
+    console.error("atualizarCargo: falha ao vincular setores", vinculoError);
+    return { error: vinculoError.message };
+  }
 
   revalidatePath("/cadastros");
   updateTag("cargos");

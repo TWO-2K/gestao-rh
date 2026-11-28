@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getVagasParaExportar, type VagasFiltro } from "@/lib/data/vagas";
 import { enviarPush, enviarPushPorPapel } from "@/lib/push";
 import {
@@ -19,6 +20,20 @@ function emptyToNull(value: string | undefined) {
   return value && value.trim() !== "" ? value : null;
 }
 
+async function notificarComLog(
+  descricao: string,
+  acao: () => PromiseLike<{ error: { message: string } | null } | void>
+) {
+  try {
+    const resultado = await acao();
+    if (resultado && "error" in resultado && resultado.error) {
+      console.error(`vagas: falha ao ${descricao}`, resultado.error);
+    }
+  } catch (err) {
+    console.error(`vagas: falha ao ${descricao}`, err);
+  }
+}
+
 async function notificarGestorVagaFechada(
   supabase: Awaited<ReturnType<typeof createClient>>,
   vagaAnterior: { gestor_id: string | null; numero: number; cargos: { nome: string } | null },
@@ -27,7 +42,11 @@ async function notificarGestorVagaFechada(
 ) {
   if (!vagaAnterior.gestor_id) return;
 
-  const { data: gestorProfile } = await supabase
+  // RLS só permite ver o próprio perfil ou ser admin; quem fecha a vaga pode ser
+  // o(a) recrutador(a), que não tem acesso ao perfil do(a) gestor(a) solicitante
+  // via o client comum. Usa o client admin só para esta busca.
+  const admin = createAdminClient();
+  const { data: gestorProfile } = await admin
     .from("profiles")
     .select("id")
     .eq("funcionario_id", vagaAnterior.gestor_id)
@@ -40,14 +59,18 @@ async function notificarGestorVagaFechada(
   const mensagem = `A vaga de ${cargoNome} (nº ${vagaAnterior.numero}) que você solicitou foi fechada${
     candidatoAprovado ? ` com a admissão de ${candidatoAprovado}` : ""
   }.`;
-  await supabase.rpc("fn_criar_notificacao", {
-    p_destinatario_id: gestorProfile.id,
-    p_tipo: "vaga_fechada",
-    p_titulo: titulo,
-    p_mensagem: mensagem,
-    p_vaga_id: vagaId,
-  });
-  await enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" });
+  await notificarComLog("notificar gestor de vaga fechada", () =>
+    supabase.rpc("fn_criar_notificacao", {
+      p_destinatario_id: gestorProfile.id,
+      p_tipo: "vaga_fechada",
+      p_titulo: titulo,
+      p_mensagem: mensagem,
+      p_vaga_id: vagaId,
+    })
+  );
+  await notificarComLog("enviar push de vaga fechada", () =>
+    enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
+  );
 }
 
 async function exigirAdmin() {
@@ -119,34 +142,44 @@ export async function solicitarVaga(values: SolicitarVagaValues) {
     .select("id, numero, cargos(nome)")
     .single();
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("solicitarVaga: falha ao inserir vaga", error);
+    return { error: error.message };
+  }
 
   if (situacao === "pendente_aprovacao" && novaVaga) {
     const cargoNome = novaVaga.cargos?.nome ?? "vaga";
     const titulo = "Nova solicitação aguardando aprovação";
     const mensagem = `Solicitação de aumento de quadro para ${cargoNome} (nº ${novaVaga.numero}) aguarda aprovação da diretoria.`;
-    await supabase.rpc("fn_notificar_por_papel", {
-      p_papel: "admin",
-      p_tipo: "vaga_pendente_aprovacao",
-      p_titulo: titulo,
-      p_mensagem: mensagem,
-      p_vaga_id: novaVaga.id,
-    });
-    await supabase.rpc("fn_notificar_por_papel", {
-      p_papel: "diretoria",
-      p_tipo: "vaga_pendente_aprovacao",
-      p_titulo: titulo,
-      p_mensagem: mensagem,
-      p_vaga_id: novaVaga.id,
-    });
-    await enviarPushPorPapel(["admin", "diretoria"], {
-      titulo,
-      mensagem,
-      url: "/vagas",
-    });
+    await notificarComLog("notificar admin de vaga pendente de aprovação", () =>
+      supabase.rpc("fn_notificar_por_papel", {
+        p_papel: "admin",
+        p_tipo: "vaga_pendente_aprovacao",
+        p_titulo: titulo,
+        p_mensagem: mensagem,
+        p_vaga_id: novaVaga.id,
+      })
+    );
+    await notificarComLog("notificar diretoria de vaga pendente de aprovação", () =>
+      supabase.rpc("fn_notificar_por_papel", {
+        p_papel: "diretoria",
+        p_tipo: "vaga_pendente_aprovacao",
+        p_titulo: titulo,
+        p_mensagem: mensagem,
+        p_vaga_id: novaVaga.id,
+      })
+    );
+    await notificarComLog("enviar push de vaga pendente de aprovação", () =>
+      enviarPushPorPapel(["admin", "diretoria"], {
+        titulo,
+        mensagem,
+        url: "/vagas",
+      })
+    );
   }
 
-  revalidatePath("/portal-gestor");
+  revalidatePath("/vagas");
+  revalidatePath("/dashboard");
   return { error: null };
 }
 
@@ -171,7 +204,10 @@ export async function atualizarMinhaSolicitacao(id: string, values: SolicitarVag
     .select("id")
     .maybeSingle();
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("atualizarMinhaSolicitacao: falha ao atualizar vaga", error);
+    return { error: error.message };
+  }
   if (!atualizada) {
     return {
       error: "Esta solicitação não pode mais ser editada (já está sendo tratada pelo RH).",
@@ -213,9 +249,13 @@ export async function criarVaga(values: VagaFormValues) {
     situacao: "em_aberto",
   });
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("criarVaga: falha ao inserir vaga", error);
+    return { error: error.message };
+  }
 
   revalidatePath("/vagas");
+  revalidatePath("/dashboard");
   return { error: null };
 }
 
@@ -257,7 +297,10 @@ export async function atualizarVaga(id: string, values: VagaFormValues) {
     })
     .eq("id", id);
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("atualizarVaga: falha ao atualizar vaga", error);
+    return { error: error.message };
+  }
 
   if (situacao === "fechado" && vagaAnterior?.situacao !== "fechado" && vagaAnterior?.gestor_id) {
     await notificarGestorVagaFechada(
@@ -269,6 +312,7 @@ export async function atualizarVaga(id: string, values: VagaFormValues) {
   }
 
   revalidatePath("/vagas");
+  revalidatePath("/dashboard");
   return { error: null };
 }
 
@@ -314,7 +358,10 @@ export async function alterarSituacaoVaga(
     })
     .eq("id", id);
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("alterarSituacaoVaga: falha ao atualizar situação da vaga", error);
+    return { error: error.message };
+  }
 
   if (situacao === "fechado" && vagaAnterior?.situacao !== "fechado" && vagaAnterior?.gestor_id) {
     await notificarGestorVagaFechada(
@@ -326,6 +373,7 @@ export async function alterarSituacaoVaga(
   }
 
   revalidatePath("/vagas");
+  revalidatePath("/dashboard");
   return { error: null };
 }
 
@@ -339,14 +387,20 @@ export async function aprovarVaga(id: string) {
     .select("gestor_id, numero, cargos(nome)")
     .eq("id", id)
     .single();
-  if (errVaga) return { error: errVaga.message };
+  if (errVaga) {
+    console.error("aprovarVaga: falha ao buscar vaga", errVaga);
+    return { error: errVaga.message };
+  }
 
   const { error } = await supabase
     .from("vagas")
     .update({ situacao: "em_aberto" })
     .eq("id", id);
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("aprovarVaga: falha ao atualizar vaga", error);
+    return { error: error.message };
+  }
 
   if (vaga?.gestor_id) {
     const { data: gestorProfile } = await supabase
@@ -359,18 +413,23 @@ export async function aprovarVaga(id: string) {
       const cargoNome = vaga.cargos?.nome ?? "vaga";
       const titulo = "Solicitação de vaga aprovada";
       const mensagem = `A solicitação de ${cargoNome} (nº ${vaga.numero}) foi aprovada pela diretoria e entrou em recrutamento.`;
-      await supabase.rpc("fn_criar_notificacao", {
-        p_destinatario_id: gestorProfile.id,
-        p_tipo: "vaga_aprovada",
-        p_titulo: titulo,
-        p_mensagem: mensagem,
-        p_vaga_id: id,
-      });
-      await enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" });
+      await notificarComLog("notificar gestor de vaga aprovada", () =>
+        supabase.rpc("fn_criar_notificacao", {
+          p_destinatario_id: gestorProfile.id,
+          p_tipo: "vaga_aprovada",
+          p_titulo: titulo,
+          p_mensagem: mensagem,
+          p_vaga_id: id,
+        })
+      );
+      await notificarComLog("enviar push de vaga aprovada", () =>
+        enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
+      );
     }
   }
 
   revalidatePath("/vagas");
+  revalidatePath("/dashboard");
   return { error: null };
 }
 
@@ -384,7 +443,10 @@ export async function rejeitarVaga(id: string, motivo: string) {
     .select("observacoes, gestor_id, numero, cargos(nome)")
     .eq("id", id)
     .single();
-  if (errVaga) return { error: errVaga.message };
+  if (errVaga) {
+    console.error("rejeitarVaga: falha ao buscar vaga", errVaga);
+    return { error: errVaga.message };
+  }
 
   const motivoTratado = motivo.trim();
   const rejeicao = `Rejeitado pela diretoria: ${motivoTratado}`;
@@ -399,7 +461,10 @@ export async function rejeitarVaga(id: string, motivo: string) {
     })
     .eq("id", id);
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("rejeitarVaga: falha ao atualizar vaga", error);
+    return { error: error.message };
+  }
 
   if (vaga?.gestor_id) {
     const { data: gestorProfile } = await supabase
@@ -412,18 +477,23 @@ export async function rejeitarVaga(id: string, motivo: string) {
       const cargoNome = vaga.cargos?.nome ?? "vaga";
       const titulo = "Solicitação de vaga rejeitada";
       const mensagem = `A solicitação de ${cargoNome} (nº ${vaga.numero}) foi rejeitada pela diretoria: ${motivoTratado}.`;
-      await supabase.rpc("fn_criar_notificacao", {
-        p_destinatario_id: gestorProfile.id,
-        p_tipo: "vaga_rejeitada",
-        p_titulo: titulo,
-        p_mensagem: mensagem,
-        p_vaga_id: id,
-      });
-      await enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" });
+      await notificarComLog("notificar gestor de vaga rejeitada", () =>
+        supabase.rpc("fn_criar_notificacao", {
+          p_destinatario_id: gestorProfile.id,
+          p_tipo: "vaga_rejeitada",
+          p_titulo: titulo,
+          p_mensagem: mensagem,
+          p_vaga_id: id,
+        })
+      );
+      await notificarComLog("enviar push de vaga rejeitada", () =>
+        enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
+      );
     }
   }
 
   revalidatePath("/vagas");
+  revalidatePath("/dashboard");
   return { error: null };
 }
 
@@ -434,7 +504,10 @@ export async function cancelarVaga(id: string, motivo: string) {
     .select("observacoes, gestor_id, numero, cargos(nome)")
     .eq("id", id)
     .single();
-  if (errVaga) return { error: errVaga.message };
+  if (errVaga) {
+    console.error("cancelarVaga: falha ao buscar vaga", errVaga);
+    return { error: errVaga.message };
+  }
 
   const motivoTratado = motivo.trim();
   const cancelamento = `Cancelado: ${motivoTratado}`;
@@ -449,10 +522,14 @@ export async function cancelarVaga(id: string, motivo: string) {
     })
     .eq("id", id);
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("cancelarVaga: falha ao atualizar vaga", error);
+    return { error: error.message };
+  }
 
   if (vaga?.gestor_id) {
-    const { data: gestorProfile } = await supabase
+    const admin = createAdminClient();
+    const { data: gestorProfile } = await admin
       .from("profiles")
       .select("id")
       .eq("funcionario_id", vaga.gestor_id)
@@ -462,18 +539,23 @@ export async function cancelarVaga(id: string, motivo: string) {
       const cargoNome = vaga.cargos?.nome ?? "vaga";
       const titulo = "Vaga cancelada";
       const mensagem = `A solicitação de ${cargoNome} (nº ${vaga.numero}) foi cancelada: ${motivoTratado}.`;
-      await supabase.rpc("fn_criar_notificacao", {
-        p_destinatario_id: gestorProfile.id,
-        p_tipo: "vaga_cancelada",
-        p_titulo: titulo,
-        p_mensagem: mensagem,
-        p_vaga_id: id,
-      });
-      await enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" });
+      await notificarComLog("notificar gestor de vaga cancelada", () =>
+        supabase.rpc("fn_criar_notificacao", {
+          p_destinatario_id: gestorProfile.id,
+          p_tipo: "vaga_cancelada",
+          p_titulo: titulo,
+          p_mensagem: mensagem,
+          p_vaga_id: id,
+        })
+      );
+      await notificarComLog("enviar push de vaga cancelada", () =>
+        enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
+      );
     }
   }
 
   revalidatePath("/vagas");
+  revalidatePath("/dashboard");
   return { error: null };
 }
 
@@ -485,7 +567,10 @@ export async function getHistoricoVaga(vagaId: string) {
     .eq("vaga_id", vagaId)
     .order("alterado_em", { ascending: false });
 
-  if (error) return { error: error.message, data: null };
+  if (error) {
+    console.error("getHistoricoVaga: falha ao buscar histórico", error);
+    return { error: error.message, data: null };
+  }
   return { error: null, data };
 }
 
@@ -499,8 +584,12 @@ export async function atualizarStatusExperiencia(
     periodo === 1 ? { experiencia_1_status: status } : { experiencia_2_status: status };
   const { error } = await supabase.from("vagas").update(update).eq("id", id);
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("atualizarStatusExperiencia: falha ao atualizar vaga", error);
+    return { error: error.message };
+  }
   revalidatePath("/vagas");
+  revalidatePath("/dashboard");
   return { error: null };
 }
 
@@ -518,8 +607,12 @@ export async function alterarSuspensaoVaga(
     })
     .eq("id", id);
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("alterarSuspensaoVaga: falha ao atualizar vaga", error);
+    return { error: error.message };
+  }
   revalidatePath("/vagas");
+  revalidatePath("/dashboard");
   return { error: null };
 }
 
@@ -560,12 +653,16 @@ export async function assumirVaga(id: string) {
     .select("id")
     .maybeSingle();
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("assumirVaga: falha ao atualizar vaga", error);
+    return { error: error.message };
+  }
   if (!data) {
     return { error: "Esta vaga já foi assumida por outro(a) recrutador(a)." };
   }
 
   revalidatePath("/vagas");
+  revalidatePath("/dashboard");
   return { error: null };
 }
 
@@ -587,11 +684,15 @@ export async function liberarVaga(id: string) {
     .select("id")
     .maybeSingle();
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("liberarVaga: falha ao atualizar vaga", error);
+    return { error: error.message };
+  }
   if (!data) {
     return { error: "Você não pode liberar uma vaga que não assumiu." };
   }
 
   revalidatePath("/vagas");
+  revalidatePath("/dashboard");
   return { error: null };
 }

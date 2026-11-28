@@ -1,5 +1,6 @@
 "use client";
 
+import { useOptimistic, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -7,19 +8,24 @@ import { alternarAtivoFuncionario } from "@/lib/actions/funcionarios";
 
 export function FuncionarioAtivoToggle({ id, ativo }: { id: string; ativo: boolean }) {
   const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [ativoOtimista, setAtivoOtimista] = useOptimistic(ativo);
 
-  async function handleClick() {
-    const result = await alternarAtivoFuncionario(id, !ativo);
-    if (result.error) {
-      toast.error(result.error);
-      return;
-    }
-    router.refresh();
+  function handleClick() {
+    startTransition(async () => {
+      setAtivoOtimista(!ativo);
+      const result = await alternarAtivoFuncionario(id, !ativo);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      router.refresh();
+    });
   }
 
   return (
-    <Button variant="outline" size="sm" onClick={handleClick}>
-      {ativo ? "Desativar" : "Reativar"}
+    <Button variant="outline" size="sm" onClick={handleClick} disabled={isPending}>
+      {ativoOtimista ? "Desativar" : "Reativar"}
     </Button>
   );
 }

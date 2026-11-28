@@ -81,10 +81,12 @@ export async function confirmarImportacao(unidadeId: string, linhas: LinhaBruta[
   );
 
   if (error) {
+    console.error("confirmarImportacao: falha ao inserir vagas", error);
     return { inseridas: 0, ignoradas: validadas.length, error: error.message };
   }
 
   revalidatePath("/vagas");
+  revalidatePath("/dashboard");
   return {
     inseridas: validas.length,
     ignoradas: validadas.length - validas.length,

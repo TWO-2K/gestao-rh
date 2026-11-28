@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useOptimistic, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -27,15 +27,20 @@ function formatarDataHora(data: string) {
 export function NotificacoesLista({ notificacoes }: { notificacoes: Notificacao[] }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [notificacoesOtimistas, marcarLidaOtimista] = useOptimistic(
+    notificacoes,
+    (state, id: string) => state.map((n) => (n.id === id ? { ...n, lida: true } : n))
+  );
 
   function marcar(id: string) {
     startTransition(async () => {
+      marcarLidaOtimista(id);
       await marcarComoLida(id);
       router.refresh();
     });
   }
 
-  if (notificacoes.length === 0) {
+  if (notificacoesOtimistas.length === 0) {
     return (
       <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
         Nenhuma notificação encontrada.
@@ -45,7 +50,7 @@ export function NotificacoesLista({ notificacoes }: { notificacoes: Notificacao[
 
   return (
     <div className="flex flex-col gap-2">
-      {notificacoes.map((n) => (
+      {notificacoesOtimistas.map((n) => (
         <Card key={n.id} className={n.lida ? "opacity-70" : undefined}>
           <CardContent className="flex items-start justify-between gap-3 px-4 py-3">
             <div className="flex flex-col gap-1">

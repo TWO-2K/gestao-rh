@@ -81,12 +81,16 @@ export async function definirMinhaAssinatura(formData: FormData) {
   const { error: uploadError } = await supabase.storage
     .from(ASSINATURA_BUCKET)
     .upload(caminho, file, { contentType: "image/png", upsert: false });
-  if (uploadError) return { error: uploadError.message };
+  if (uploadError) {
+    console.error("definirMinhaAssinatura: falha ao enviar imagem", uploadError);
+    return { error: uploadError.message };
+  }
 
   const { error: rpcError } = await supabase.rpc("fn_definir_minha_assinatura", {
     p_path: caminho,
   });
   if (rpcError) {
+    console.error("definirMinhaAssinatura: falha ao salvar assinatura", rpcError);
     await supabase.storage.from(ASSINATURA_BUCKET).remove([caminho]);
     return { error: rpcError.message };
   }
@@ -101,7 +105,10 @@ export async function definirMinhaAssinatura(formData: FormData) {
 export async function removerMinhaAssinatura() {
   const supabase = await createClient();
   const { data: caminhoAnterior, error } = await supabase.rpc("fn_remover_minha_assinatura");
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("removerMinhaAssinatura: falha ao remover assinatura", error);
+    return { error: error.message };
+  }
 
   if (caminhoAnterior) {
     await supabase.storage.from(ASSINATURA_BUCKET).remove([caminhoAnterior]);

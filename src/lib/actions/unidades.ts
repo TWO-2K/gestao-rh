@@ -9,7 +9,10 @@ export async function criarUnidade(nome: string, codigo: string) {
   const { error } = await supabase
     .from("unidades")
     .insert({ nome: nome.trim(), codigo: codigo.trim() || null });
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("criarUnidade: falha ao inserir unidade", error);
+    return { error: error.message };
+  }
   revalidatePath("/cadastros");
   updateTag("unidades");
   return { error: null };
@@ -22,7 +25,10 @@ export async function atualizarUnidade(id: string, nome: string, codigo: string)
     .from("unidades")
     .update({ nome: nome.trim(), codigo: codigo.trim() || null })
     .eq("id", id);
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("atualizarUnidade: falha ao atualizar unidade", error);
+    return { error: error.message };
+  }
   revalidatePath("/cadastros");
   updateTag("unidades");
   return { error: null };
@@ -31,7 +37,10 @@ export async function atualizarUnidade(id: string, nome: string, codigo: string)
 export async function alternarAtivoUnidade(id: string, ativo: boolean) {
   const supabase = await createClient();
   const { error } = await supabase.from("unidades").update({ ativo }).eq("id", id);
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("alternarAtivoUnidade: falha ao atualizar unidade", error);
+    return { error: error.message };
+  }
   revalidatePath("/cadastros");
   updateTag("unidades");
   return { error: null };

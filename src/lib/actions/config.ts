@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
 const LOGO_BUCKET = "branding";
@@ -37,13 +38,17 @@ export async function definirLogo(formData: FormData) {
   const { error: uploadError } = await supabase.storage
     .from(LOGO_BUCKET)
     .upload(caminho, file, { contentType: file.type, upsert: false });
-  if (uploadError) return { error: uploadError.message };
+  if (uploadError) {
+    console.error("definirLogo: falha ao enviar imagem", uploadError);
+    return { error: uploadError.message };
+  }
 
   const { error: updateError } = await supabase
     .from("app_config")
     .update({ logo_path: caminho, logo_atualizado_por: user.id, logo_atualizado_em: new Date().toISOString() })
     .eq("id", true);
   if (updateError) {
+    console.error("definirLogo: falha ao atualizar configuração", updateError);
     await supabase.storage.from(LOGO_BUCKET).remove([caminho]);
     return { error: updateError.message };
   }
@@ -52,5 +57,6 @@ export async function definirLogo(formData: FormData) {
     await supabase.storage.from(LOGO_BUCKET).remove([caminhoAnterior]);
   }
 
+  revalidatePath("/", "layout");
   return { error: null };
 }

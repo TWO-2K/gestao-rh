@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
@@ -66,6 +66,10 @@ export function VagaRowActions({
   currentUserId?: string;
 }) {
   const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [situacaoOtimista, setSituacaoOtimista] = useOptimistic(situacao);
+  const [suspensaOtimista, setSuspensaOtimista] = useOptimistic(suspensa);
+  const [recrutadorIdOtimista, setRecrutadorIdOtimista] = useOptimistic(recrutadorId);
   const [motivoAcao, setMotivoAcao] = useState<MotivoAcao | null>(null);
   const [motivoTexto, setMotivoTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -76,14 +80,17 @@ export function VagaRowActions({
     new Date().toISOString().slice(0, 10)
   );
 
-  async function alterar(situacaoNova: "em_aberto") {
-    const result = await alterarSituacaoVaga(vagaId, situacaoNova);
-    if (result.error) {
-      toast.error(result.error);
-      return;
-    }
-    toast.success("Situação da vaga atualizada");
-    router.refresh();
+  function alterar(situacaoNova: "em_aberto") {
+    startTransition(async () => {
+      setSituacaoOtimista(situacaoNova);
+      const result = await alterarSituacaoVaga(vagaId, situacaoNova);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success("Situação da vaga atualizada");
+      router.refresh();
+    });
   }
 
   function abrirFecharDialog() {
@@ -111,14 +118,17 @@ export function VagaRowActions({
     router.refresh();
   }
 
-  async function alternarSuspensao() {
-    const result = await alterarSuspensaoVaga(vagaId, !suspensa);
-    if (result.error) {
-      toast.error(result.error);
-      return;
-    }
-    toast.success(suspensa ? "Vaga reativada" : "Vaga suspensa");
-    router.refresh();
+  function alternarSuspensao() {
+    startTransition(async () => {
+      setSuspensaOtimista(!suspensa);
+      const result = await alterarSuspensaoVaga(vagaId, !suspensa);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(suspensa ? "Vaga reativada" : "Vaga suspensa");
+      router.refresh();
+    });
   }
 
   async function aprovar() {
@@ -131,24 +141,30 @@ export function VagaRowActions({
     router.refresh();
   }
 
-  async function assumir() {
-    const result = await assumirVaga(vagaId);
-    if (result.error) {
-      toast.error(result.error);
-      return;
-    }
-    toast.success("Vaga assumida");
-    router.refresh();
+  function assumir() {
+    startTransition(async () => {
+      setRecrutadorIdOtimista(currentUserId ?? null);
+      const result = await assumirVaga(vagaId);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success("Vaga assumida");
+      router.refresh();
+    });
   }
 
-  async function liberar() {
-    const result = await liberarVaga(vagaId);
-    if (result.error) {
-      toast.error(result.error);
-      return;
-    }
-    toast.success("Vaga liberada");
-    router.refresh();
+  function liberar() {
+    startTransition(async () => {
+      setRecrutadorIdOtimista(null);
+      const result = await liberarVaga(vagaId);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success("Vaga liberada");
+      router.refresh();
+    });
   }
 
   function abrirMotivoDialog(acao: MotivoAcao) {
@@ -266,7 +282,7 @@ export function VagaRowActions({
     </Dialog>
   );
 
-  if (situacao === "pendente_aprovacao" && isAdmin) {
+  if (situacaoOtimista === "pendente_aprovacao" && isAdmin) {
     return (
       <>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -288,7 +304,7 @@ export function VagaRowActions({
     );
   }
 
-  if (situacao === "pendente_aprovacao") {
+  if (situacaoOtimista === "pendente_aprovacao") {
     return null;
   }
 
@@ -308,7 +324,7 @@ export function VagaRowActions({
     return (
       <>
         <div className="flex flex-wrap items-center gap-1.5">
-          {situacao !== "fechado" ? (
+          {situacaoOtimista !== "fechado" ? (
             <Button
               size="sm"
               onClick={abrirFecharDialog}
@@ -321,6 +337,7 @@ export function VagaRowActions({
             <Button
               size="sm"
               onClick={() => alterar("em_aberto")}
+              disabled={isPending}
               className="bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700"
             >
               <PlayCircle className="size-3.5" />
@@ -331,17 +348,18 @@ export function VagaRowActions({
           <Button
             size="sm"
             onClick={alternarSuspensao}
+            disabled={isPending}
             className={
-              suspensa
+              suspensaOtimista
                 ? "bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700"
                 : "bg-amber-500 text-white hover:bg-amber-600 dark:bg-amber-500 dark:hover:bg-amber-600"
             }
           >
-            {suspensa ? <PlayCircle className="size-3.5" /> : <PauseCircle className="size-3.5" />}
-            {suspensa ? "Reativar" : "Suspender"}
+            {suspensaOtimista ? <PlayCircle className="size-3.5" /> : <PauseCircle className="size-3.5" />}
+            {suspensaOtimista ? "Reativar" : "Suspender"}
           </Button>
 
-          {situacao !== "cancelado" && situacao !== "rejeitado" && (
+          {situacaoOtimista !== "cancelado" && situacaoOtimista !== "rejeitado" && (
             <Button
               size="sm"
               onClick={() => abrirMotivoDialog("cancelar")}
@@ -352,14 +370,14 @@ export function VagaRowActions({
             </Button>
           )}
 
-          {!isAdmin && situacao === "em_aberto" && recrutadorId === null && (
-            <Button size="sm" variant="outline" onClick={assumir}>
+          {!isAdmin && situacaoOtimista === "em_aberto" && recrutadorIdOtimista === null && (
+            <Button size="sm" variant="outline" onClick={assumir} disabled={isPending}>
               <UserCheck className="size-3.5" />
               Assumir vaga
             </Button>
           )}
-          {!isAdmin && situacao === "em_aberto" && recrutadorId === currentUserId && (
-            <Button size="sm" variant="outline" onClick={liberar}>
+          {!isAdmin && situacaoOtimista === "em_aberto" && recrutadorIdOtimista === currentUserId && (
+            <Button size="sm" variant="outline" onClick={liberar} disabled={isPending}>
               <UserX className="size-3.5" />
               Liberar vaga
             </Button>
@@ -372,8 +390,9 @@ export function VagaRowActions({
   }
 
   if (variant === "card") {
-    const podeAssumir = !isAdmin && situacao === "em_aberto" && recrutadorId === null;
-    const podeLiberar = !isAdmin && situacao === "em_aberto" && recrutadorId === currentUserId;
+    const podeAssumir = !isAdmin && situacaoOtimista === "em_aberto" && recrutadorIdOtimista === null;
+    const podeLiberar =
+      !isAdmin && situacaoOtimista === "em_aberto" && recrutadorIdOtimista === currentUserId;
 
     return (
       <>
@@ -384,13 +403,20 @@ export function VagaRowActions({
               size="sm"
               className="h-auto justify-start p-0 text-xs"
               onClick={assumir}
+              disabled={isPending}
             >
               Assumir vaga →
             </Button>
           ) : podeLiberar ? (
             <p className="text-xs text-muted-foreground">
               Você está com esta vaga ·{" "}
-              <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={liberar}>
+              <Button
+                variant="link"
+                size="sm"
+                className="h-auto p-0 text-xs"
+                onClick={liberar}
+                disabled={isPending}
+              >
                 Liberar
               </Button>
             </p>
@@ -401,7 +427,7 @@ export function VagaRowActions({
           )}
 
           <div className="flex items-center gap-1.5">
-            {situacao !== "fechado" ? (
+            {situacaoOtimista !== "fechado" ? (
               <Button
                 size="sm"
                 onClick={abrirFecharDialog}
@@ -414,6 +440,7 @@ export function VagaRowActions({
               <Button
                 size="sm"
                 onClick={() => alterar("em_aberto")}
+                disabled={isPending}
                 className="bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700"
               >
                 <PlayCircle className="size-3.5" />
@@ -431,9 +458,9 @@ export function VagaRowActions({
               />
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={alternarSuspensao}>
-                  {suspensa ? "Reativar (remover suspensão)" : "Suspender vaga"}
+                  {suspensaOtimista ? "Reativar (remover suspensão)" : "Suspender vaga"}
                 </DropdownMenuItem>
-                {situacao !== "cancelado" && situacao !== "rejeitado" && (
+                {situacaoOtimista !== "cancelado" && situacaoOtimista !== "rejeitado" && (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
@@ -465,25 +492,25 @@ export function VagaRowActions({
           }
         />
         <DropdownMenuContent align="end">
-          {situacao !== "fechado" && (
+          {situacaoOtimista !== "fechado" && (
             <DropdownMenuItem onClick={abrirFecharDialog}>Marcar como fechada</DropdownMenuItem>
           )}
-          {situacao !== "em_aberto" && (
+          {situacaoOtimista !== "em_aberto" && (
             <DropdownMenuItem onClick={() => alterar("em_aberto")}>
               Reabrir vaga
             </DropdownMenuItem>
           )}
           <DropdownMenuItem onClick={alternarSuspensao}>
-            {suspensa ? "Reativar (remover suspensão)" : "Suspender vaga"}
+            {suspensaOtimista ? "Reativar (remover suspensão)" : "Suspender vaga"}
           </DropdownMenuItem>
-          {!isAdmin && situacao === "em_aberto" && recrutadorId === null && (
+          {!isAdmin && situacaoOtimista === "em_aberto" && recrutadorIdOtimista === null && (
             <DropdownMenuItem onClick={assumir}>Assumir vaga</DropdownMenuItem>
           )}
-          {!isAdmin && situacao === "em_aberto" && recrutadorId === currentUserId && (
+          {!isAdmin && situacaoOtimista === "em_aberto" && recrutadorIdOtimista === currentUserId && (
             <DropdownMenuItem onClick={liberar}>Liberar vaga</DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
-          {situacao !== "cancelado" && situacao !== "rejeitado" && (
+          {situacaoOtimista !== "cancelado" && situacaoOtimista !== "rejeitado" && (
             <DropdownMenuItem variant="destructive" onClick={() => abrirMotivoDialog("cancelar")}>
               Cancelar vaga
             </DropdownMenuItem>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -137,52 +137,66 @@ function vagaParaFormValues(vaga: VagaDetalhada): Partial<VagaFormValues> {
   };
 }
 
-function AcoesExperiencia({
+function PeriodoExperiencia({
   vagaId,
   periodo,
+  data,
   status,
+  somenteLeitura,
 }: {
   vagaId: string;
   periodo: 1 | 2;
+  data: string | null;
   status: Database["public"]["Enums"]["status_experiencia"];
+  somenteLeitura: boolean;
 }) {
   const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [statusOtimista, setStatusOtimista] = useOptimistic(status);
 
-  async function marcar(novoStatus: "aprovado" | "reprovado") {
-    const result = await atualizarStatusExperiencia(vagaId, periodo, novoStatus);
-    if (result.error) {
-      toast.error(result.error);
-      return;
-    }
-    toast.success(
-      novoStatus === "aprovado" ? "Período de experiência aprovado" : "Período de experiência reprovado"
-    );
-    router.refresh();
+  function marcar(novoStatus: "aprovado" | "reprovado") {
+    startTransition(async () => {
+      setStatusOtimista(novoStatus);
+      const result = await atualizarStatusExperiencia(vagaId, periodo, novoStatus);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(
+        novoStatus === "aprovado" ? "Período de experiência aprovado" : "Período de experiência reprovado"
+      );
+      router.refresh();
+    });
   }
 
-  if (status !== "pendente") return null;
-
   return (
-    <div className="flex items-center gap-1">
-      <Button
-        size="icon"
-        variant="ghost"
-        className="size-6 text-emerald-600 hover:bg-emerald-600/10 hover:text-emerald-600 dark:text-emerald-500"
-        title="Aprovar período"
-        onClick={() => marcar("aprovado")}
-      >
-        <CheckCircle2 className="size-4" />
-      </Button>
-      <Button
-        size="icon"
-        variant="ghost"
-        className="size-6 text-red-600 hover:bg-red-600/10 hover:text-red-600 dark:text-red-500"
-        title="Reprovar período"
-        onClick={() => marcar("reprovado")}
-      >
-        <XCircle className="size-4" />
-      </Button>
-    </div>
+    <>
+      <AlertaExperiencia data={data} status={statusOtimista} />
+      {!somenteLeitura && data && statusOtimista === "pendente" && (
+        <div className="flex items-center gap-1">
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-6 text-emerald-600 hover:bg-emerald-600/10 hover:text-emerald-600 dark:text-emerald-500"
+            title="Aprovar período"
+            disabled={isPending}
+            onClick={() => marcar("aprovado")}
+          >
+            <CheckCircle2 className="size-4" />
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-6 text-red-600 hover:bg-red-600/10 hover:text-red-600 dark:text-red-500"
+            title="Reprovar período"
+            disabled={isPending}
+            onClick={() => marcar("reprovado")}
+          >
+            <XCircle className="size-4" />
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -425,16 +439,12 @@ export function VagaSheet({
                       <div className="flex flex-wrap items-center gap-2">
                         {formatarData(vaga.periodo_experiencia_1)}
                         {vaga.situacao !== "cancelado" && (
-                          <AlertaExperiencia
-                            data={vaga.periodo_experiencia_1}
-                            status={vaga.experiencia_1_status}
-                          />
-                        )}
-                        {!somenteLeitura && vaga.periodo_experiencia_1 && vaga.situacao !== "cancelado" && (
-                          <AcoesExperiencia
+                          <PeriodoExperiencia
                             vagaId={vaga.id}
                             periodo={1}
+                            data={vaga.periodo_experiencia_1}
                             status={vaga.experiencia_1_status}
+                            somenteLeitura={somenteLeitura}
                           />
                         )}
                       </div>
@@ -449,20 +459,14 @@ export function VagaSheet({
                           <>
                             {formatarData(vaga.periodo_experiencia_2)}
                             {vaga.situacao !== "cancelado" && (
-                              <AlertaExperiencia
+                              <PeriodoExperiencia
+                                vagaId={vaga.id}
+                                periodo={2}
                                 data={vaga.periodo_experiencia_2}
                                 status={vaga.experiencia_2_status}
+                                somenteLeitura={somenteLeitura}
                               />
                             )}
-                            {!somenteLeitura &&
-                              vaga.periodo_experiencia_2 &&
-                              vaga.situacao !== "cancelado" && (
-                                <AcoesExperiencia
-                                  vagaId={vaga.id}
-                                  periodo={2}
-                                  status={vaga.experiencia_2_status}
-                                />
-                              )}
                           </>
                         )}
                       </div>

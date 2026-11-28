@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { Bell } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -99,10 +99,24 @@ export function NotificacaoBell({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [notificacoesOtimistas, marcarLidaOtimista] = useOptimistic(
+    notificacoes,
+    (state, action: { tipo: "uma"; id: string } | { tipo: "todas" }) =>
+      action.tipo === "todas"
+        ? state.map((n) => ({ ...n, lida: true }))
+        : state.map((n) => (n.id === action.id ? { ...n, lida: true } : n))
+  );
+  const [contagemOtimista, atualizarContagemOtimista] = useOptimistic(
+    contagemNaoLida,
+    (state, action: { tipo: "uma" } | { tipo: "todas" }) =>
+      action.tipo === "todas" ? 0 : Math.max(0, state - 1)
+  );
 
   function abrir(notificacao: Notificacao) {
     if (!notificacao.lida) {
       startTransition(async () => {
+        marcarLidaOtimista({ tipo: "uma", id: notificacao.id });
+        atualizarContagemOtimista({ tipo: "uma" });
         await marcarComoLida(notificacao.id);
         router.refresh();
       });
@@ -112,6 +126,8 @@ export function NotificacaoBell({
 
   function marcarTudo() {
     startTransition(async () => {
+      marcarLidaOtimista({ tipo: "todas" });
+      atualizarContagemOtimista({ tipo: "todas" });
       await marcarTodasComoLidas();
       router.refresh();
     });
@@ -120,9 +136,9 @@ export function NotificacaoBell({
   const sino = (
     <Button variant="ghost" size="icon" className="relative size-8">
       <Bell className="size-4" />
-      {contagemNaoLida > 0 && (
+      {contagemOtimista > 0 && (
         <Badge className="absolute -top-1 -right-1 size-4 justify-center rounded-full p-0 text-[10px] bg-red-600 text-white dark:bg-red-600">
-          {contagemNaoLida > 9 ? "9+" : contagemNaoLida}
+          {contagemOtimista > 9 ? "9+" : contagemOtimista}
         </Badge>
       )}
     </Button>
@@ -140,7 +156,7 @@ export function NotificacaoBell({
             <PopoverTitle>Notificações</PopoverTitle>
             <PushToggle />
           </div>
-          {contagemNaoLida > 0 && (
+          {contagemOtimista > 0 && (
             <Button
               variant="ghost"
               size="sm"
@@ -153,7 +169,7 @@ export function NotificacaoBell({
           )}
         </PopoverHeader>
         <ListaNotificacoes
-          notificacoes={notificacoes}
+          notificacoes={notificacoesOtimistas}
           abrir={abrir}
           fechar={() => setOpen(false)}
           className="max-h-80 overflow-y-auto"
