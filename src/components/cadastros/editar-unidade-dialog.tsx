@@ -31,12 +31,10 @@ export function EditarUnidadeDialog({
   id,
   nome,
   codigo,
-  podeExcluir = true,
 }: {
   id: string;
   nome: string;
   codigo: string | null;
-  podeExcluir?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -84,16 +82,14 @@ export function EditarUnidadeDialog({
           <Pencil className="size-4" />
           Editar
         </Button>
-        {podeExcluir && (
-          <Button
-            variant="outline"
-            size="icon-sm"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-            onClick={() => setDeleteOpen(true)}
-          >
-            <Trash2 className="size-4" />
-          </Button>
-        )}
+        <Button
+          variant="outline"
+          size="icon-sm"
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+          onClick={() => setDeleteOpen(true)}
+        >
+          <Trash2 className="size-4" />
+        </Button>
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>

@@ -34,13 +34,11 @@ export function EditarCargoDialog({
   nome,
   setorIds,
   setores,
-  podeExcluir = true,
 }: {
   id: string;
   nome: string;
   setorIds: string[];
   setores: Opcao[];
-  podeExcluir?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -94,16 +92,14 @@ export function EditarCargoDialog({
           <Pencil className="size-4" />
           Editar
         </Button>
-        {podeExcluir && (
-          <Button
-            variant="outline"
-            size="icon-sm"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-            onClick={() => setDeleteOpen(true)}
-          >
-            <Trash2 className="size-4" />
-          </Button>
-        )}
+        <Button
+          variant="outline"
+          size="icon-sm"
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+          onClick={() => setDeleteOpen(true)}
+        >
+          <Trash2 className="size-4" />
+        </Button>
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>

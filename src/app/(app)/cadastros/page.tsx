@@ -9,7 +9,6 @@ import {
   getFuncionariosPaginado,
   getHorariosTrabalho,
   getSetores,
-  getUsoCadastros,
   getVagasAbertasPorSetor,
 } from "@/lib/data/lookups";
 import {
@@ -102,7 +101,6 @@ async function CadastrosConteudo({
     setores,
     horariosTrabalho,
     vagasAbertasPorSetor,
-    uso,
   ] = await Promise.all([
     getAllUnidades(),
     getCargosComSetores(),
@@ -112,7 +110,6 @@ async function CadastrosConteudo({
     getSetores(),
     getHorariosTrabalho(),
     getVagasAbertasPorSetor(),
-    getUsoCadastros(),
   ]);
 
   const unidadeNomePorId = new Map(unidades.map((u) => [u.id, u.nome]));
@@ -155,12 +152,7 @@ async function CadastrosConteudo({
                 </CardHeader>
                 {podeEditar && (
                   <CardContent className="flex items-center gap-2">
-                    <EditarUnidadeDialog
-                      id={u.id}
-                      nome={u.nome}
-                      codigo={u.codigo}
-                      podeExcluir={!uso.unidadesEmUso.has(u.id)}
-                    />
+                    <EditarUnidadeDialog id={u.id} nome={u.nome} codigo={u.codigo} />
                     <UnidadeAtivoToggle id={u.id} ativo={u.ativo} />
                   </CardContent>
                 )}
@@ -178,7 +170,6 @@ async function CadastrosConteudo({
                 cargosCount={cargosCountPorSetorId.get(s.id) ?? 0}
                 vagasAbertasCount={vagasAbertasPorSetor[s.id] ?? 0}
                 somenteLeitura={!podeEditar}
-                podeExcluir={!uso.setoresEmUso.has(s.id)}
               />
             ))}
           </div>
@@ -214,7 +205,6 @@ async function CadastrosConteudo({
                               nome={cargo.nome}
                               setorIds={setorIdsDoCargo}
                               setores={setores}
-                              podeExcluir={!uso.cargosEmUso.has(cargo.id)}
                             />
                           </TableCell>
                         )}
@@ -239,7 +229,6 @@ async function CadastrosConteudo({
                             nome={cargo.nome}
                             setorIds={setorIdsDoCargo}
                             setores={setores}
-                            podeExcluir={!uso.cargosEmUso.has(cargo.id)}
                           />
                         )}
                       </div>
@@ -282,11 +271,7 @@ async function CadastrosConteudo({
                     <TableCell className="font-medium">{h.nome}</TableCell>
                     {podeEditar && (
                       <TableCell>
-                        <EditarHorarioTrabalhoDialog
-                          id={h.id}
-                          nome={h.nome}
-                          podeExcluir={!uso.horariosEmUso.has(h.id)}
-                        />
+                        <EditarHorarioTrabalhoDialog id={h.id} nome={h.nome} />
                       </TableCell>
                     )}
                   </TableRow>

@@ -48,14 +48,25 @@ export async function alternarAtivoUnidade(id: string, ativo: boolean) {
 
 export async function excluirUnidade(id: string) {
   const supabase = await createClient();
+
+  const { count: funcionariosVinculados } = await supabase
+    .from("funcionarios")
+    .select("id", { count: "exact", head: true })
+    .eq("unidade_id", id);
+  if ((funcionariosVinculados ?? 0) > 0) {
+    return { error: "Não é possível excluir: esta unidade está vinculada a funcionários." };
+  }
+
+  const { count: vagasVinculadas } = await supabase
+    .from("vagas")
+    .select("id", { count: "exact", head: true })
+    .eq("unidade_id", id);
+  if ((vagasVinculadas ?? 0) > 0) {
+    return { error: "Não é possível excluir: esta unidade está em uso por vagas." };
+  }
+
   const { error } = await supabase.from("unidades").delete().eq("id", id);
   if (error) {
-    if (error.code === "23503") {
-      console.error("excluirUnidade: violação de FK", error);
-      return {
-        error: "Não é possível excluir: esta unidade está em uso por vagas ou funcionários.",
-      };
-    }
     console.error("excluirUnidade: falha ao excluir unidade", error);
     return { error: error.message };
   }

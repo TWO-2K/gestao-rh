@@ -176,43 +176,6 @@ export const getRecrutadores = unstable_cache(
   { tags: ["recrutadores"], revalidate: 300 }
 );
 
-// Usado por Cadastros para esconder o botão de excluir quando unidade, setor,
-// cargo ou horário de trabalho estiver vinculado a alguma vaga (ou, no caso
-// de unidade, a algum funcionário) — mesmas colunas que têm FK sem "on
-// delete cascade", então a exclusão falharia de qualquer forma.
-export async function getUsoCadastros() {
-  const supabase = await createClient();
-  const [vagasRes, funcionariosRes] = await Promise.all([
-    supabase.from("vagas").select("unidade_id, cargo_id, setor_id, horario_trabalho_id"),
-    supabase.from("funcionarios").select("unidade_id").not("unidade_id", "is", null),
-  ]);
-  if (vagasRes.error) {
-    console.error("getUsoCadastros: falha ao buscar vagas", vagasRes.error);
-    throw vagasRes.error;
-  }
-  if (funcionariosRes.error) {
-    console.error("getUsoCadastros: falha ao buscar funcionarios", funcionariosRes.error);
-    throw funcionariosRes.error;
-  }
-
-  const unidadesEmUso = new Set<string>();
-  const cargosEmUso = new Set<string>();
-  const setoresEmUso = new Set<string>();
-  const horariosEmUso = new Set<string>();
-
-  for (const v of vagasRes.data ?? []) {
-    unidadesEmUso.add(v.unidade_id);
-    cargosEmUso.add(v.cargo_id);
-    setoresEmUso.add(v.setor_id);
-    if (v.horario_trabalho_id) horariosEmUso.add(v.horario_trabalho_id);
-  }
-  for (const f of funcionariosRes.data ?? []) {
-    if (f.unidade_id) unidadesEmUso.add(f.unidade_id);
-  }
-
-  return { unidadesEmUso, cargosEmUso, setoresEmUso, horariosEmUso };
-}
-
 export async function getVagasAbertasPorSetor() {
   const supabase = await createClient();
   const { data } = await supabase
