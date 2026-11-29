@@ -279,7 +279,7 @@ export async function atualizarVaga(id: string, values: VagaFormValues) {
     .eq("id", id)
     .single();
 
-  const { error } = await supabase
+  const { data: vagaAtualizada, error } = await supabase
     .from("vagas")
     .update({
       unidade_id: data.unidade_id,
@@ -299,11 +299,18 @@ export async function atualizarVaga(id: string, values: VagaFormValues) {
       observacoes: emptyToNull(data.observacoes),
       ...(situacao ? { situacao } : {}),
     })
-    .eq("id", id);
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
 
   if (error) {
     console.error("atualizarVaga: falha ao atualizar vaga", error);
     return { error: error.message };
+  }
+
+  if (!vagaAtualizada) {
+    console.error("atualizarVaga: update não afetou nenhuma linha (bloqueio de RLS?)", { id });
+    return { error: "Não foi possível salvar a vaga: sem permissão para alterá-la." };
   }
 
   if (situacao === "fechado" && vagaAnterior?.situacao !== "fechado" && vagaAnterior?.gestor_id) {
