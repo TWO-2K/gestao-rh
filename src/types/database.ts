@@ -460,6 +460,7 @@ export type Database = {
         Row: {
           candidato_aprovado: string | null;
           cargo_id: string;
+          colaborador_substituido: string | null;
           created_at: string;
           data_abertura: string;
           data_admissao: string | null;
@@ -491,6 +492,7 @@ export type Database = {
         Insert: {
           candidato_aprovado?: string | null;
           cargo_id: string;
+          colaborador_substituido?: string | null;
           created_at?: string;
           data_abertura?: string;
           data_admissao?: string | null;
@@ -521,6 +523,7 @@ export type Database = {
         Update: {
           candidato_aprovado?: string | null;
           cargo_id?: string;
+          colaborador_substituido?: string | null;
           created_at?: string;
           data_abertura?: string;
           data_admissao?: string | null;
@@ -600,6 +603,7 @@ export type Database = {
           candidato_aprovado: string | null;
           cargo_id: string;
           cargo_nome: string;
+          colaborador_substituido: string | null;
           created_at: string;
           data_abertura: string;
           data_admissao: string | null;

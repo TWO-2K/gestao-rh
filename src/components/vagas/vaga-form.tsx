@@ -163,6 +163,7 @@ export function VagaForm({
 
   const cargoId = watch("cargo_id");
   const unidadeId = watch("unidade_id");
+  const motivo = watch("motivo");
 
   const setoresSugeridos = useMemo(() => {
     const ids = cargoSetorMap[cargoId] ?? [];
@@ -325,6 +326,22 @@ export function VagaForm({
               )}
             />
           </div>
+
+          {motivo === "substituicao" && (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="colaborador_substituido">Colaborador(a) a ser substituído(a)</Label>
+              <Input
+                id="colaborador_substituido"
+                placeholder="Nome do colaborador"
+                {...register("colaborador_substituido")}
+              />
+              {errors.colaborador_substituido && (
+                <p className="text-sm text-destructive">
+                  {errors.colaborador_substituido.message}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </Secao>
 

@@ -8,6 +8,7 @@ export const vagaFormSchema = z
     horario_trabalho_id: z.string().uuid().optional().or(z.literal("")),
     gestor_id: z.string().uuid().optional().or(z.literal("")),
     motivo: z.enum(["substituicao", "aumento_de_quadro"]),
+    colaborador_substituido: z.string().optional().or(z.literal("")),
     justificativa: z.string().optional().or(z.literal("")),
     data_abertura: z.string().min(1, "Informe a data de abertura"),
     sla_dias: z.number().int().min(1).max(365),
@@ -34,18 +35,34 @@ export const vagaFormSchema = z
   .refine((data) => !data.data_fechamento || !!data.candidato_aprovado?.trim(), {
     message: "Informe o(a) candidato(a) aprovado(a) para fechar a vaga",
     path: ["candidato_aprovado"],
-  });
+  })
+  .refine(
+    (data) => data.motivo !== "substituicao" || !!data.colaborador_substituido?.trim(),
+    {
+      message: "Informe o(a) colaborador(a) a ser substituído(a)",
+      path: ["colaborador_substituido"],
+    }
+  );
 
 export type VagaFormValues = z.infer<typeof vagaFormSchema>;
 
 // Subconjunto de campos que um gestor solicitante pode preencher no Portal do
 // Gestor — sem acesso a recrutador, situação, candidato ou datas de fechamento.
-export const solicitarVagaSchema = z.object({
-  cargo_id: z.string().uuid("Selecione o cargo"),
-  setor_id: z.string().uuid("Selecione o setor"),
-  motivo: z.enum(["substituicao", "aumento_de_quadro"]),
-  horario_trabalho_id: z.string().uuid().optional().or(z.literal("")),
-  justificativa: z.string().optional().or(z.literal("")),
-});
+export const solicitarVagaSchema = z
+  .object({
+    cargo_id: z.string().uuid("Selecione o cargo"),
+    setor_id: z.string().uuid("Selecione o setor"),
+    motivo: z.enum(["substituicao", "aumento_de_quadro"]),
+    colaborador_substituido: z.string().optional().or(z.literal("")),
+    horario_trabalho_id: z.string().uuid().optional().or(z.literal("")),
+    justificativa: z.string().optional().or(z.literal("")),
+  })
+  .refine(
+    (data) => data.motivo !== "substituicao" || !!data.colaborador_substituido?.trim(),
+    {
+      message: "Informe o(a) colaborador(a) a ser substituído(a)",
+      path: ["colaborador_substituido"],
+    }
+  );
 
 export type SolicitarVagaValues = z.infer<typeof solicitarVagaSchema>;

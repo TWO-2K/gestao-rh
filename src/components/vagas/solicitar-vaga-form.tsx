@@ -9,6 +9,7 @@ import { solicitarVagaSchema, type SolicitarVagaValues } from "@/lib/validators/
 import { atualizarMinhaSolicitacao, solicitarVaga } from "@/lib/actions/vagas";
 import { MOTIVO_VAGA_LABEL } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -175,6 +176,20 @@ export function SolicitarVagaForm({
             </p>
           )}
         </div>
+
+        {motivo === "substituicao" && (
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="colaborador_substituido">Colaborador(a) a ser substituído(a)</Label>
+            <Input
+              id="colaborador_substituido"
+              placeholder="Nome do colaborador"
+              {...register("colaborador_substituido")}
+            />
+            {errors.colaborador_substituido && (
+              <p className="text-sm text-destructive">{errors.colaborador_substituido.message}</p>
+            )}
+          </div>
+        )}
 
         <div className="flex flex-col gap-2">
           <Label>Horário de trabalho</Label>

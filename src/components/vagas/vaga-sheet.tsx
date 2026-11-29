@@ -126,6 +126,7 @@ function vagaParaFormValues(vaga: VagaDetalhada): Partial<VagaFormValues> {
     horario_trabalho_id: vaga.horario_trabalho_id ?? "",
     gestor_id: vaga.gestor_id ?? "",
     motivo: vaga.motivo,
+    colaborador_substituido: vaga.colaborador_substituido ?? "",
     justificativa: vaga.justificativa ?? "",
     data_abertura: vaga.data_abertura,
     sla_dias: vaga.sla_dias,
@@ -369,6 +370,11 @@ export function VagaSheet({
                   <Campo label="Motivo" icon={FileText}>
                     {MOTIVO_VAGA_LABEL[vaga.motivo]}
                   </Campo>
+                  {vaga.motivo === "substituicao" && (
+                    <Campo label="Colaborador(a) substituído(a)" icon={User}>
+                      {vaga.colaborador_substituido ?? "—"}
+                    </Campo>
+                  )}
                   <Campo label="Horário de trabalho" icon={Clock}>
                     {vaga.horario_trabalho_nome ?? "—"}
                   </Campo>
