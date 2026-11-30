@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 
 type Options = {
   table: string;
   schema?: string;
   event?: "INSERT" | "UPDATE" | "DELETE" | "*";
-  onChange: () => void;
+  onChange: (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => void;
   enabled?: boolean;
 };
 
@@ -37,7 +38,7 @@ export function useRealtimeTable({
     const supabase = createClient();
     const channel = supabase
       .channel(`rt:${schema}:${table}:${instanceIdRef.current}`)
-      .on("postgres_changes", { event, schema, table }, () => onChangeRef.current())
+      .on("postgres_changes", { event, schema, table }, (payload) => onChangeRef.current(payload))
       .subscribe();
 
     return () => {

@@ -14,6 +14,7 @@ import {
   Gauge,
   Hash,
   Pencil,
+  RefreshCw,
   Tags,
   User,
   UserCheck,
@@ -38,6 +39,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -54,6 +56,7 @@ import { VagaForm } from "./vaga-form";
 import { VagaRowActions } from "./vaga-row-actions";
 import { AlertaExperiencia, AvisoAdmissaoFaltante } from "./alerta-experiencia";
 import { atualizarStatusExperiencia, getHistoricoVaga } from "@/lib/actions/vagas";
+import { useRealtimeTable } from "@/hooks/use-realtime-table";
 import type { VagaFormValues } from "@/lib/validators/vaga";
 import type { Database } from "@/types/database";
 
@@ -232,6 +235,7 @@ export function VagaSheet({
   onEditarSolicitacao?: () => void;
   currentUserId?: string;
 }) {
+  const router = useRouter();
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
   const setOpen = onOpenChangeProp ?? setInternalOpen;
@@ -241,11 +245,27 @@ export function VagaSheet({
   const [formDirty, setFormDirty] = useState(false);
   const [confirmarFechar, setConfirmarFechar] = useState(false);
   const [historico, setHistorico] = useState<HistoricoItem[]>([]);
+  const [atualizadaPorOutro, setAtualizadaPorOutro] = useState(false);
 
   useEffect(() => {
     if (open) setMode(initialMode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, vaga?.id, modeProp]);
+
+  useEffect(() => {
+    setAtualizadaPorOutro(false);
+  }, [open, vaga?.id]);
+
+  useRealtimeTable({
+    table: "vagas",
+    event: "UPDATE",
+    enabled: open && mode !== "create" && !!vaga?.id,
+    onChange: (payload) => {
+      if (payload.new && "id" in payload.new && payload.new.id === vaga?.id) {
+        setAtualizadaPorOutro(true);
+      }
+    },
+  });
 
   useEffect(() => {
     if (open && mode === "view" && vaga) {
@@ -340,6 +360,28 @@ export function VagaSheet({
             </SheetDescription>
           )}
         </SheetHeader>
+
+        {atualizadaPorOutro && (
+          <div className="px-6">
+            <Alert>
+              <RefreshCw className="size-4" />
+              <AlertTitle>Esta vaga foi atualizada por outra pessoa</AlertTitle>
+              <AlertDescription>
+                <span>Os dados exibidos aqui podem estar desatualizados.</span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    router.refresh();
+                    setOpen(false);
+                  }}
+                >
+                  Recarregar
+                </Button>
+              </AlertDescription>
+            </Alert>
+          </div>
+        )}
 
         {mode === "view" && vaga ? (
           <>
