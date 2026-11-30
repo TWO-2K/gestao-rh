@@ -309,6 +309,8 @@ export function VagaRowActions({
     return null;
   }
 
+  const vagaFinalizada = situacaoOtimista === "cancelado" || situacaoOtimista === "rejeitado";
+
   if (variant === "card" && somenteLeitura) {
     return (
       <p className="text-xs text-muted-foreground">
@@ -325,42 +327,46 @@ export function VagaRowActions({
     return (
       <>
         <div className="flex flex-wrap items-center gap-1.5">
-          {situacaoOtimista !== "fechado" ? (
-            <Button
-              size="sm"
-              onClick={abrirFecharDialog}
-              className="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-700"
-            >
-              <CheckCircle2 className="size-3.5" />
-              Fechar
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              onClick={() => alterar("em_aberto")}
-              disabled={isPending}
-              className="bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700"
-            >
-              <PlayCircle className="size-3.5" />
-              Reabrir
-            </Button>
+          {!vagaFinalizada && (
+            <>
+              {situacaoOtimista !== "fechado" ? (
+                <Button
+                  size="sm"
+                  onClick={abrirFecharDialog}
+                  className="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-700"
+                >
+                  <CheckCircle2 className="size-3.5" />
+                  Fechar
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  onClick={() => alterar("em_aberto")}
+                  disabled={isPending}
+                  className="bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700"
+                >
+                  <PlayCircle className="size-3.5" />
+                  Reabrir
+                </Button>
+              )}
+
+              <Button
+                size="sm"
+                onClick={alternarSuspensao}
+                disabled={isPending}
+                className={
+                  suspensaOtimista
+                    ? "bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700"
+                    : "bg-amber-500 text-white hover:bg-amber-600 dark:bg-amber-500 dark:hover:bg-amber-600"
+                }
+              >
+                {suspensaOtimista ? <PlayCircle className="size-3.5" /> : <PauseCircle className="size-3.5" />}
+                {suspensaOtimista ? "Reativar" : "Suspender"}
+              </Button>
+            </>
           )}
 
-          <Button
-            size="sm"
-            onClick={alternarSuspensao}
-            disabled={isPending}
-            className={
-              suspensaOtimista
-                ? "bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700"
-                : "bg-amber-500 text-white hover:bg-amber-600 dark:bg-amber-500 dark:hover:bg-amber-600"
-            }
-          >
-            {suspensaOtimista ? <PlayCircle className="size-3.5" /> : <PauseCircle className="size-3.5" />}
-            {suspensaOtimista ? "Reativar" : "Suspender"}
-          </Button>
-
-          {situacaoOtimista !== "cancelado" && situacaoOtimista !== "rejeitado" && (
+          {!vagaFinalizada && (
             <Button
               size="sm"
               onClick={() => abrirMotivoDialog("cancelar")}
@@ -427,54 +433,52 @@ export function VagaRowActions({
             </p>
           )}
 
-          <div className="flex items-center gap-1.5">
-            {situacaoOtimista !== "fechado" ? (
-              <Button
-                size="sm"
-                onClick={abrirFecharDialog}
-                className="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-700"
-              >
-                <CheckCircle2 className="size-3.5" />
-                Fechar
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                onClick={() => alterar("em_aberto")}
-                disabled={isPending}
-                className="bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700"
-              >
-                <PlayCircle className="size-3.5" />
-                Reabrir
-              </Button>
-            )}
+          {!vagaFinalizada && (
+            <div className="flex items-center gap-1.5">
+              {situacaoOtimista !== "fechado" ? (
+                <Button
+                  size="sm"
+                  onClick={abrirFecharDialog}
+                  className="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-700"
+                >
+                  <CheckCircle2 className="size-3.5" />
+                  Fechar
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  onClick={() => alterar("em_aberto")}
+                  disabled={isPending}
+                  className="bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700"
+                >
+                  <PlayCircle className="size-3.5" />
+                  Reabrir
+                </Button>
+              )}
 
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button variant="ghost" size="icon-sm">
-                    <MoreHorizontal className="size-4" />
-                  </Button>
-                }
-              />
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={alternarSuspensao}>
-                  {suspensaOtimista ? "Reativar (remover suspensão)" : "Suspender vaga"}
-                </DropdownMenuItem>
-                {situacaoOtimista !== "cancelado" && situacaoOtimista !== "rejeitado" && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onClick={() => abrirMotivoDialog("cancelar")}
-                    >
-                      Cancelar vaga
-                    </DropdownMenuItem>
-                  </>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button variant="ghost" size="icon-sm">
+                      <MoreHorizontal className="size-4" />
+                    </Button>
+                  }
+                />
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={alternarSuspensao}>
+                    {suspensaOtimista ? "Reativar (remover suspensão)" : "Suspender vaga"}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => abrirMotivoDialog("cancelar")}
+                  >
+                    Cancelar vaga
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          )}
         </div>
         {motivoDialog}
         {fecharDialog}
@@ -493,28 +497,34 @@ export function VagaRowActions({
           }
         />
         <DropdownMenuContent align="end">
-          {situacaoOtimista !== "fechado" && (
-            <DropdownMenuItem onClick={abrirFecharDialog}>Marcar como fechada</DropdownMenuItem>
+          {!vagaFinalizada && (
+            <>
+              {situacaoOtimista !== "fechado" && (
+                <DropdownMenuItem onClick={abrirFecharDialog}>Marcar como fechada</DropdownMenuItem>
+              )}
+              {situacaoOtimista !== "em_aberto" && (
+                <DropdownMenuItem onClick={() => alterar("em_aberto")}>
+                  Reabrir vaga
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onClick={alternarSuspensao}>
+                {suspensaOtimista ? "Reativar (remover suspensão)" : "Suspender vaga"}
+              </DropdownMenuItem>
+            </>
           )}
-          {situacaoOtimista !== "em_aberto" && (
-            <DropdownMenuItem onClick={() => alterar("em_aberto")}>
-              Reabrir vaga
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onClick={alternarSuspensao}>
-            {suspensaOtimista ? "Reativar (remover suspensão)" : "Suspender vaga"}
-          </DropdownMenuItem>
           {!isAdmin && situacaoOtimista === "em_aberto" && recrutadorIdOtimista === null && (
             <DropdownMenuItem onClick={assumir}>Assumir vaga</DropdownMenuItem>
           )}
           {!isAdmin && situacaoOtimista === "em_aberto" && recrutadorIdOtimista === currentUserId && (
             <DropdownMenuItem onClick={liberar}>Liberar vaga</DropdownMenuItem>
           )}
-          <DropdownMenuSeparator />
-          {situacaoOtimista !== "cancelado" && situacaoOtimista !== "rejeitado" && (
-            <DropdownMenuItem variant="destructive" onClick={() => abrirMotivoDialog("cancelar")}>
-              Cancelar vaga
-            </DropdownMenuItem>
+          {!vagaFinalizada && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onClick={() => abrirMotivoDialog("cancelar")}>
+                Cancelar vaga
+              </DropdownMenuItem>
+            </>
           )}
         </DropdownMenuContent>
       </DropdownMenu>

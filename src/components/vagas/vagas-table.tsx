@@ -143,14 +143,24 @@ export function VagasTable({
                 </Badge>
               </TableCell>
               <TableCell className="hidden md:table-cell">
-                {vaga.status_sla && (
-                  <Badge
-                    variant="outline"
-                    className={cn("border", STATUS_SLA_BADGE_VARIANT[vaga.status_sla])}
-                  >
-                    {STATUS_SLA_LABEL[vaga.status_sla]}
-                  </Badge>
-                )}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {vaga.status_sla && (
+                    <Badge
+                      variant="outline"
+                      className={cn("border", STATUS_SLA_BADGE_VARIANT[vaga.status_sla])}
+                    >
+                      {STATUS_SLA_LABEL[vaga.status_sla]}
+                    </Badge>
+                  )}
+                  {vaga.suspensa && vaga.status_sla !== "suspenso" && (
+                    <Badge
+                      variant="outline"
+                      className="border bg-amber-500 text-white border-amber-500 dark:bg-amber-500 dark:border-amber-500"
+                    >
+                      Suspensa
+                    </Badge>
+                  )}
+                </div>
               </TableCell>
               {!isGestor && (
                 <>

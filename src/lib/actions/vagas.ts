@@ -357,13 +357,26 @@ export async function alterarSituacaoVaga(
     .update({
       situacao,
       ...(situacao === "cancelado"
-        ? { data_cancelamento: extra?.data_cancelamento ?? new Date().toISOString().slice(0, 10) }
+        ? {
+            data_cancelamento: extra?.data_cancelamento ?? new Date().toISOString().slice(0, 10),
+            suspensa: false,
+            motivo_suspensao: null,
+          }
         : {}),
       ...(situacao === "fechado"
         ? {
             data_fechamento: extra?.data_fechamento || new Date().toISOString().slice(0, 10),
             data_admissao: extra?.data_admissao,
             candidato_aprovado: extra?.candidato_aprovado?.trim(),
+          }
+        : {}),
+      ...(situacao === "em_aberto"
+        ? {
+            data_fechamento: null,
+            data_admissao: null,
+            candidato_aprovado: null,
+            experiencia_1_status: "pendente",
+            experiencia_2_status: "pendente",
           }
         : {}),
     })
@@ -610,11 +623,25 @@ export async function alterarSuspensaoVaga(
   motivoSuspensao?: string
 ) {
   const supabase = await createClient();
+
+  const { data: vagaAtual } = await supabase
+    .from("vagas")
+    .select("situacao")
+    .eq("id", id)
+    .single();
+
+  if (suspensa && (vagaAtual?.situacao === "cancelado" || vagaAtual?.situacao === "rejeitado")) {
+    return { error: "Não é possível suspender uma vaga cancelada ou rejeitada" };
+  }
+
   const { error } = await supabase
     .from("vagas")
     .update({
       suspensa,
       motivo_suspensao: suspensa ? motivoSuspensao ?? null : null,
+      ...(!suspensa && vagaAtual?.situacao === "em_aberto"
+        ? { data_abertura: new Date().toISOString().slice(0, 10) }
+        : {}),
     })
     .eq("id", id);
 

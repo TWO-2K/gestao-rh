@@ -38,11 +38,12 @@ begin
 
   if old.recrutador_id is distinct from new.recrutador_id then
     if old.recrutador_id is null then
-      select nome into v_nome_novo from public.profiles where id = new.recrutador_id;
-      v_msg_recrutador := 'Vaga assumida por ' || coalesce(v_nome_novo, 'recrutador(a) removido(a)');
+      -- quem assume só pode assumir pra si mesmo (assumirVaga), então o nome
+      -- já aparece em "alterado_por" logo abaixo no histórico; repetir aqui é redundante.
+      v_msg_recrutador := 'Vaga assumida';
     elsif new.recrutador_id is null then
-      select nome into v_nome_antigo from public.profiles where id = old.recrutador_id;
-      v_msg_recrutador := 'Vaga liberada (estava com ' || coalesce(v_nome_antigo, 'recrutador(a) removido(a)') || ')';
+      -- mesma lógica: só quem está com a vaga pode liberá-la (liberarVaga).
+      v_msg_recrutador := 'Vaga liberada';
     else
       select nome into v_nome_antigo from public.profiles where id = old.recrutador_id;
       select nome into v_nome_novo from public.profiles where id = new.recrutador_id;

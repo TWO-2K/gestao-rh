@@ -323,7 +323,7 @@ export function VagaSheet({
                     {STATUS_SLA_LABEL[vaga.status_sla]}
                   </Badge>
                 )}
-                {vaga.suspensa && (
+                {vaga.suspensa && vaga.status_sla !== "suspenso" && (
                   <Badge
                     variant="outline"
                     className="border bg-amber-500 text-white border-amber-500 dark:bg-amber-500 dark:border-amber-500"

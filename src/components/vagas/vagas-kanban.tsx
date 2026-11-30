@@ -239,14 +239,24 @@ export function VagasKanban({
                         >
                           #{vaga.numero} · {vaga.cargo_nome}
                         </span>
-                        {vaga.status_sla && (
-                          <Badge
-                            variant="outline"
-                            className={cn("border text-xs", STATUS_SLA_BADGE_VARIANT[vaga.status_sla])}
-                          >
-                            {STATUS_SLA_LABEL[vaga.status_sla]}
-                          </Badge>
-                        )}
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {vaga.status_sla && (
+                            <Badge
+                              variant="outline"
+                              className={cn("border text-xs", STATUS_SLA_BADGE_VARIANT[vaga.status_sla])}
+                            >
+                              {STATUS_SLA_LABEL[vaga.status_sla]}
+                            </Badge>
+                          )}
+                          {vaga.suspensa && vaga.status_sla !== "suspenso" && (
+                            <Badge
+                              variant="outline"
+                              className="border bg-amber-500 text-xs text-white border-amber-500 dark:bg-amber-500 dark:border-amber-500"
+                            >
+                              Suspensa
+                            </Badge>
+                          )}
+                        </div>
                       </div>
                       <p className="text-xs text-muted-foreground">{vaga.unidade_nome}</p>
                     </CardHeader>
