@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { MOTIVO_VAGA_LABEL } from "@/lib/constants";
 import { VagasPorUnidadeChart } from "@/components/dashboard/vagas-por-unidade-chart";
 import { VagasPorSetorChart } from "@/components/dashboard/vagas-por-setor-chart";
+import { DashboardRealtimeRefresh } from "@/components/dashboard/dashboard-realtime-refresh";
 import { ExportarVagas } from "@/components/vagas/exportar-vagas";
 import {
   Alert,
@@ -25,6 +26,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <DashboardRealtimeRefresh />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold">Painel de Gestão</h1>

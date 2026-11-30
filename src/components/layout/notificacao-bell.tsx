@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useOptimistic, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { Bell } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import {
 import { marcarComoLida, marcarTodasComoLidas } from "@/lib/actions/notificacoes";
 import { TIPO_NOTIFICACAO_LABEL } from "@/lib/constants";
 import { PushToggle } from "@/components/layout/push-toggle";
+import { useRealtimeTable } from "@/hooks/use-realtime-table";
 import { cn } from "@/lib/utils";
 import type { Tables } from "@/types/database";
 
@@ -111,6 +112,21 @@ export function NotificacaoBell({
     (state, action: { tipo: "uma" } | { tipo: "todas" }) =>
       action.tipo === "todas" ? 0 : Math.max(0, state - 1)
   );
+
+  const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
+    };
+  }, []);
+
+  useRealtimeTable({
+    table: "notificacoes",
+    onChange: () => {
+      if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
+      refreshTimeoutRef.current = setTimeout(() => router.refresh(), 300);
+    },
+  });
 
   function abrir(notificacao: Notificacao) {
     if (!notificacao.lida) {

@@ -4,6 +4,7 @@ import { getCurrentProfile } from "@/lib/data/profile";
 import { getMinhasNotificacoes } from "@/lib/data/notificacoes";
 import { NotificacoesLista } from "@/components/notificacoes/notificacoes-lista";
 import { NotificacoesFiltro } from "@/components/notificacoes/notificacoes-filtro";
+import { NotificacoesListaRealtime } from "@/components/notificacoes/notificacoes-lista-realtime";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default async function NotificacoesPage({
@@ -19,6 +20,7 @@ export default async function NotificacoesPage({
 
   return (
     <div className="flex flex-col gap-4">
+      <NotificacoesListaRealtime />
       <div>
         <h1 className="text-xl font-semibold">Notificações</h1>
       </div>

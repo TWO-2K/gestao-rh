@@ -14,6 +14,7 @@ import {
 import { VagasFiltros } from "@/components/vagas/vagas-filtros";
 import { VagasTable } from "@/components/vagas/vagas-table";
 import { VagasKanban } from "@/components/vagas/vagas-kanban";
+import { VagasRealtimeRefresh } from "@/components/vagas/vagas-realtime-refresh";
 import { ExportarVagas } from "@/components/vagas/exportar-vagas";
 import { VagaSheet } from "@/components/vagas/vaga-sheet";
 import { SolicitarVagaSheet } from "@/components/vagas/solicitar-vaga-sheet";
@@ -81,6 +82,7 @@ export default async function VagasPage({
 
   return (
     <div className={cn("flex flex-col gap-4", ehKanban && "lg:h-full lg:min-h-0")}>
+      <VagasRealtimeRefresh />
       <div className="flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div>
           <h1 className="text-xl font-semibold">{isGestor ? "Minhas solicitações" : "Mapa de Vagas"}</h1>
