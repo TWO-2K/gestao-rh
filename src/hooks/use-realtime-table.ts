@@ -11,6 +11,8 @@ type Options = {
   enabled?: boolean;
 };
 
+let instanceCounter = 0;
+
 export function useRealtimeTable({
   table,
   schema = "public",
@@ -21,11 +23,20 @@ export function useRealtimeTable({
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
+  // Cada chamada do hook precisa do seu próprio canal: se duas instâncias
+  // (ex. sino desktop + mobile) usassem o mesmo nome, a segunda reaproveitaria
+  // o canal já inscrito pela primeira e o `.on()` falharia com
+  // "cannot add postgres_changes callbacks after subscribe()".
+  const instanceIdRef = useRef<number | null>(null);
+  if (instanceIdRef.current === null) {
+    instanceIdRef.current = ++instanceCounter;
+  }
+
   useEffect(() => {
     if (!enabled) return;
     const supabase = createClient();
     const channel = supabase
-      .channel(`rt:${schema}:${table}`)
+      .channel(`rt:${schema}:${table}:${instanceIdRef.current}`)
       .on("postgres_changes", { event, schema, table }, () => onChangeRef.current())
       .subscribe();
 
