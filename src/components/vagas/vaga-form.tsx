@@ -19,6 +19,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/components/ui/combobox";
 
 type Opcao = { id: string; nome: string };
 type FuncionarioOpcao = {
@@ -247,22 +255,25 @@ export function VagaForm({
               control={control}
               name="cargo_id"
               render={({ field }) => (
-                <Select value={field.value} onValueChange={handleCargoChange}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Selecione o cargo">
-                      {(value: string | null) =>
-                        cargos.find((c) => c.id === value)?.nome ?? "Selecione o cargo"
-                      }
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {cargos.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.nome}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Combobox
+                  items={cargos}
+                  value={cargos.find((c) => c.id === field.value) ?? null}
+                  onValueChange={(item: Opcao | null) => handleCargoChange(item?.id ?? null)}
+                  itemToStringLabel={(item: Opcao) => item.nome}
+                  isItemEqualToValue={(item: Opcao, value: Opcao) => item.id === value.id}
+                >
+                  <ComboboxInput placeholder="Buscar cargo..." />
+                  <ComboboxContent>
+                    <ComboboxEmpty>Nenhum cargo encontrado.</ComboboxEmpty>
+                    <ComboboxList>
+                      {(item: Opcao) => (
+                        <ComboboxItem key={item.id} value={item}>
+                          {item.nome}
+                        </ComboboxItem>
+                      )}
+                    </ComboboxList>
+                  </ComboboxContent>
+                </Combobox>
               )}
             />
             {errors.cargo_id && (
