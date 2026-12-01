@@ -17,10 +17,7 @@ import {
   STATUS_SLA_LABEL,
 } from "@/lib/constants";
 import { buscarVagasParaExportar } from "@/lib/actions/vagas";
-import type { VagasFiltro } from "@/lib/data/vagas";
-import type { Database } from "@/types/database";
-
-type VagaDetalhada = Database["public"]["Views"]["vagas_detalhada"]["Row"];
+import type { VagasFiltro, VagaDetalhada } from "@/lib/data/vagas";
 
 function formatarData(data: string | null) {
   if (!data) return "";

@@ -59,9 +59,9 @@ import { AlertaExperiencia, AvisoAdmissaoFaltante } from "./alerta-experiencia";
 import { atualizarStatusExperiencia, getHistoricoVaga } from "@/lib/actions/vagas";
 import { useRealtimeTable } from "@/hooks/use-realtime-table";
 import type { VagaFormValues } from "@/lib/validators/vaga";
-import type { Database } from "@/types/database";
+import type { VagaDetalhada } from "@/lib/data/vagas";
+import type { StatusExperiencia } from "@/types/database";
 
-type VagaDetalhada = Database["public"]["Views"]["vagas_detalhada"]["Row"];
 type Opcao = { id: string; nome: string };
 type FuncionarioOpcao = {
   id: string;
@@ -138,7 +138,7 @@ function PeriodoExperiencia({
   vagaId: string;
   periodo: 1 | 2;
   data: string | null;
-  status: Database["public"]["Enums"]["status_experiencia"];
+  status: StatusExperiencia;
   somenteLeitura: boolean;
 }) {
   const router = useRouter();

@@ -21,9 +21,8 @@ import {
 import { VagaSheet } from "./vaga-sheet";
 import { SolicitarVagaSheet } from "./solicitar-vaga-sheet";
 import { AlertaExperiencia, AvisoAdmissaoFaltante, periodoExperienciaAtivo } from "./alerta-experiencia";
-import type { Database } from "@/types/database";
+import type { VagaDetalhada } from "@/lib/data/vagas";
 
-type VagaDetalhada = Database["public"]["Views"]["vagas_detalhada"]["Row"];
 type Opcao = { id: string; nome: string };
 type FuncionarioOpcao = {
   id: string;

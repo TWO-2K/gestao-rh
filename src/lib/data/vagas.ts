@@ -1,5 +1,57 @@
 import { createClient } from "@/lib/supabase/server";
-import type { MotivoVaga, SituacaoVaga } from "@/types/database";
+import type { Database, MotivoVaga, SituacaoVaga } from "@/types/database";
+
+type VagaDetalhadaRow = Database["public"]["Views"]["vagas_detalhada"]["Row"];
+
+// A view faz inner join com unidades/cargos/setores e as demais colunas vêm
+// direto de `vagas` (NOT NULL na tabela) — mas o Postgres marca toda coluna
+// de view como nullable no catálogo, então o gerador do Supabase tipa tudo
+// como `| null`. Corrigimos aqui, no boundary onde os dados são buscados,
+// para não precisar de `??`/non-null assertion espalhados pelos consumidores.
+//
+// Se criar/alterar uma view e for consumi-la no código: repita esse padrão
+// (tipo corrigido aqui no arquivo de dados) em vez de importar
+// `Database["public"]["Views"][...]`/`["Tables"][...]` direto nos
+// componentes — senão o mesmo erro de build volta na próxima vez que
+// `db:push` regenerar os tipos.
+export type VagaDetalhada = Omit<
+  VagaDetalhadaRow,
+  | "id"
+  | "numero"
+  | "situacao"
+  | "motivo"
+  | "cargo_id"
+  | "setor_id"
+  | "unidade_id"
+  | "unidade_nome"
+  | "cargo_nome"
+  | "setor_nome"
+  | "created_at"
+  | "data_abertura"
+  | "updated_at"
+  | "sla_dias"
+  | "suspensa"
+  | "experiencia_1_status"
+  | "experiencia_2_status"
+> & {
+  id: NonNullable<VagaDetalhadaRow["id"]>;
+  numero: NonNullable<VagaDetalhadaRow["numero"]>;
+  situacao: NonNullable<VagaDetalhadaRow["situacao"]>;
+  motivo: NonNullable<VagaDetalhadaRow["motivo"]>;
+  cargo_id: NonNullable<VagaDetalhadaRow["cargo_id"]>;
+  setor_id: NonNullable<VagaDetalhadaRow["setor_id"]>;
+  unidade_id: NonNullable<VagaDetalhadaRow["unidade_id"]>;
+  unidade_nome: NonNullable<VagaDetalhadaRow["unidade_nome"]>;
+  cargo_nome: NonNullable<VagaDetalhadaRow["cargo_nome"]>;
+  setor_nome: NonNullable<VagaDetalhadaRow["setor_nome"]>;
+  created_at: NonNullable<VagaDetalhadaRow["created_at"]>;
+  data_abertura: NonNullable<VagaDetalhadaRow["data_abertura"]>;
+  updated_at: NonNullable<VagaDetalhadaRow["updated_at"]>;
+  sla_dias: NonNullable<VagaDetalhadaRow["sla_dias"]>;
+  suspensa: NonNullable<VagaDetalhadaRow["suspensa"]>;
+  experiencia_1_status: NonNullable<VagaDetalhadaRow["experiencia_1_status"]>;
+  experiencia_2_status: NonNullable<VagaDetalhadaRow["experiencia_2_status"]>;
+};
 
 export type VagasFiltro = {
   unidade_id?: string;
@@ -62,7 +114,7 @@ export async function getVagas(
 
   const { data, count, error } = await query;
   if (error) throw error;
-  return { vagas: data ?? [], total: count ?? 0 };
+  return { vagas: (data ?? []) as VagaDetalhada[], total: count ?? 0 };
 }
 
 export async function getVagasParaExportar(filtro: VagasFiltro = {}) {
@@ -76,5 +128,5 @@ export async function getVagasParaExportar(filtro: VagasFiltro = {}) {
 
   const { data, error } = await query;
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []) as VagaDetalhada[];
 }

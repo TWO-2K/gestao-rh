@@ -27,5 +27,12 @@ export async function vagaMaisRecente(filtro: { cargo_nome?: string } = {}) {
   const { data, error } = await query.maybeSingle();
   if (error) throw error;
   if (!data) throw new Error("Nenhuma vaga encontrada com o filtro informado");
-  return data;
+  return data as {
+    id: string;
+    numero: number;
+    situacao: NonNullable<typeof data.situacao>;
+    cargo_nome: string;
+    gestor_nome: string | null;
+    recrutador_nome: string | null;
+  };
 }

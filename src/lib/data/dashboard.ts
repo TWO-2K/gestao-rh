@@ -1,15 +1,7 @@
-import { createClient } from "@/lib/supabase/server";
+import { getVagasParaExportar } from "@/lib/data/vagas";
 
 export async function getDashboardData() {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("vagas_detalhada")
-    .select(
-      "id, situacao, status_sla, suspensa, dias_em_aberto, unidade_nome, setor_nome, motivo, periodo_experiencia_1, periodo_experiencia_2, candidato_aprovado, cargo_nome, recrutador_nome"
-    );
-  if (error) throw error;
-
-  const vagas = data ?? [];
+  const vagas = await getVagasParaExportar({});
   const abertas = vagas.filter((v) => v.situacao === "em_aberto");
   const emAtraso = abertas.filter((v) => v.status_sla === "em_atraso");
   const suspensas = vagas.filter((v) => v.suspensa);
