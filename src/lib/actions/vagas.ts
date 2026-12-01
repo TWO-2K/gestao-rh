@@ -165,7 +165,7 @@ export async function solicitarVaga(values: SolicitarVagaValues) {
     return { error: "Você não tem acesso a esta unidade." };
   }
 
-  const situacao = data.motivo === "aumento_de_quadro" ? "pendente_aprovacao" : "pendente_gerente";
+  const situacao = "pendente_gerente";
 
   const { data: novaVaga, error } = await supabase
     .from("vagas")
@@ -190,41 +190,12 @@ export async function solicitarVaga(values: SolicitarVagaValues) {
     return { error: error.message };
   }
 
-  if (situacao === "pendente_aprovacao" && novaVaga) {
+  if (novaVaga) {
     const cargoNome = novaVaga.cargos?.nome ?? "vaga";
-    const titulo = "Nova solicitação aguardando aprovação";
-    const mensagem = `Solicitação de aumento de quadro para ${cargoNome} (nº ${novaVaga.numero}) aguarda aprovação da diretoria.`;
-    await notificarComLog("notificar admin de vaga pendente de aprovação", () =>
-      supabase.rpc("fn_notificar_por_papel", {
-        p_papel: "admin",
-        p_tipo: "vaga_pendente_aprovacao",
-        p_titulo: titulo,
-        p_mensagem: mensagem,
-        p_vaga_id: novaVaga.id,
-      })
-    );
-    await notificarComLog("notificar diretoria de vaga pendente de aprovação", () =>
-      supabase.rpc("fn_notificar_por_papel", {
-        p_papel: "diretoria",
-        p_tipo: "vaga_pendente_aprovacao",
-        p_titulo: titulo,
-        p_mensagem: mensagem,
-        p_vaga_id: novaVaga.id,
-      })
-    );
-    await notificarComLog("enviar push de vaga pendente de aprovação", () =>
-      enviarPushPorPapel(["admin", "diretoria"], {
-        titulo,
-        mensagem,
-        url: "/vagas",
-      })
-    );
-  }
-
-  if (situacao === "pendente_gerente" && novaVaga) {
-    const cargoNome = novaVaga.cargos?.nome ?? "vaga";
+    const motivoLabel =
+      data.motivo === "aumento_de_quadro" ? "aumento de quadro" : "substituição";
     const titulo = "Nova solicitação aguardando sua aprovação";
-    const mensagem = `Solicitação de substituição para ${cargoNome} (nº ${novaVaga.numero}) aguarda aprovação do gerente da unidade.`;
+    const mensagem = `Solicitação de ${motivoLabel} para ${cargoNome} (nº ${novaVaga.numero}) aguarda aprovação do gerente da unidade.`;
 
     // RLS de profiles só permite ler o próprio perfil ou ser admin; o gestor
     // que solicita a vaga não tem acesso aos perfis dos gerentes via o
@@ -496,7 +467,7 @@ export async function aprovarVaga(id: string) {
 
   const { error } = await supabase
     .from("vagas")
-    .update({ situacao: "em_aberto" })
+    .update({ situacao: "em_aberto", data_abertura: new Date().toISOString().slice(0, 10) })
     .eq("id", id);
 
   if (error) {
@@ -539,7 +510,7 @@ export async function aprovarVagaGerente(id: string) {
   const supabase = await createClient();
   const { data: vaga, error: errVaga } = await supabase
     .from("vagas")
-    .select("unidade_id, gestor_id, numero, cargos(nome)")
+    .select("unidade_id, gestor_id, numero, motivo, cargos(nome)")
     .eq("id", id)
     .single();
   if (errVaga) {
@@ -550,9 +521,15 @@ export async function aprovarVagaGerente(id: string) {
   const guard = await exigirGerenteDaUnidade(vaga.unidade_id);
   if (guard.error) return guard;
 
+  const vaiParaDiretoria = vaga.motivo === "aumento_de_quadro";
+
   const { error } = await supabase
     .from("vagas")
-    .update({ situacao: "em_aberto" })
+    .update(
+      vaiParaDiretoria
+        ? { situacao: "pendente_aprovacao" }
+        : { situacao: "em_aberto", data_abertura: new Date().toISOString().slice(0, 10) }
+    )
     .eq("id", id);
 
   if (error) {
@@ -560,8 +537,38 @@ export async function aprovarVagaGerente(id: string) {
     return { error: error.message };
   }
 
-  if (vaga?.gestor_id) {
-    const admin = createAdminClient();
+  const admin = createAdminClient();
+  const cargoNome = vaga.cargos?.nome ?? "vaga";
+
+  if (vaiParaDiretoria) {
+    const titulo = "Nova solicitação aguardando aprovação";
+    const mensagem = `Solicitação de aumento de quadro para ${cargoNome} (nº ${vaga.numero}) foi aprovada pelo gerente e aguarda aprovação da diretoria.`;
+    await notificarComLog("notificar admin de vaga pendente de aprovação", () =>
+      supabase.rpc("fn_notificar_por_papel", {
+        p_papel: "admin",
+        p_tipo: "vaga_pendente_aprovacao",
+        p_titulo: titulo,
+        p_mensagem: mensagem,
+        p_vaga_id: id,
+      })
+    );
+    await notificarComLog("notificar diretoria de vaga pendente de aprovação", () =>
+      supabase.rpc("fn_notificar_por_papel", {
+        p_papel: "diretoria",
+        p_tipo: "vaga_pendente_aprovacao",
+        p_titulo: titulo,
+        p_mensagem: mensagem,
+        p_vaga_id: id,
+      })
+    );
+    await notificarComLog("enviar push de vaga pendente de aprovação", () =>
+      enviarPushPorPapel(["admin", "diretoria"], {
+        titulo,
+        mensagem,
+        url: "/vagas",
+      })
+    );
+  } else if (vaga?.gestor_id) {
     const { data: gestorProfile } = await admin
       .from("profiles")
       .select("id")
@@ -569,7 +576,6 @@ export async function aprovarVagaGerente(id: string) {
       .maybeSingle();
 
     if (gestorProfile) {
-      const cargoNome = vaga.cargos?.nome ?? "vaga";
       const titulo = "Solicitação de vaga aprovada pelo gerente";
       const mensagem = `A solicitação de ${cargoNome} (nº ${vaga.numero}) foi aprovada pelo gerente da unidade e entrou em recrutamento.`;
       await notificarComLog("notificar gestor de vaga aprovada pelo gerente", () =>
