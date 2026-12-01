@@ -102,7 +102,11 @@ async function UsuariosConteudo({
                 </TableCell>
                 <TableCell className="flex flex-wrap gap-1">
                   {u.unidades.length === 0 ? (
-                    <span className="text-xs text-muted-foreground">Todas</span>
+                    <span className="text-xs text-muted-foreground">
+                      {u.papel === "admin" || u.papel === "diretoria" || u.papel === "recrutador"
+                        ? "Todas"
+                        : "—"}
+                    </span>
                   ) : (
                     u.unidades.map((un) => (
                       <Badge key={un.id} variant="outline">

@@ -35,14 +35,16 @@ import {
   alterarSituacaoVaga,
   alterarSuspensaoVaga,
   aprovarVaga,
+  aprovarVagaGerente,
   assumirVaga,
   cancelarVaga,
   liberarVaga,
   rejeitarVaga,
+  rejeitarVagaGerente,
 } from "@/lib/actions/vagas";
 import type { SituacaoVaga } from "@/types/database";
 
-type MotivoAcao = "cancelar" | "rejeitar";
+type MotivoAcao = "cancelar" | "rejeitar" | "rejeitar_gerente";
 
 export function VagaRowActions({
   vagaId,
@@ -50,6 +52,7 @@ export function VagaRowActions({
   suspensa,
   variant = "menu",
   isAdmin = false,
+  isGerenteDaUnidade = false,
   somenteLeitura = false,
   recrutadorId = null,
   recrutadorNome = null,
@@ -60,6 +63,7 @@ export function VagaRowActions({
   suspensa: boolean;
   variant?: "menu" | "buttons" | "card";
   isAdmin?: boolean;
+  isGerenteDaUnidade?: boolean;
   somenteLeitura?: boolean;
   recrutadorId?: string | null;
   recrutadorNome?: string | null;
@@ -142,6 +146,16 @@ export function VagaRowActions({
     router.refresh();
   }
 
+  async function aprovarComoGerente() {
+    const result = await aprovarVagaGerente(vagaId);
+    if (result.error) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success("Vaga aprovada e liberada para recrutamento");
+    router.refresh();
+  }
+
   function assumir() {
     startTransition(async () => {
       setRecrutadorIdOtimista(currentUserId ?? null);
@@ -181,7 +195,9 @@ export function VagaRowActions({
     const result =
       motivoAcao === "cancelar"
         ? await cancelarVaga(vagaId, motivo)
-        : await rejeitarVaga(vagaId, motivo);
+        : motivoAcao === "rejeitar_gerente"
+          ? await rejeitarVagaGerente(vagaId, motivo)
+          : await rejeitarVaga(vagaId, motivo);
     setEnviando(false);
 
     if (result.error) {
@@ -282,6 +298,36 @@ export function VagaRowActions({
       </DialogContent>
     </Dialog>
   );
+
+  if (situacaoOtimista === "pendente_gerente" && isGerenteDaUnidade) {
+    return (
+      <>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            size="sm"
+            onClick={aprovarComoGerente}
+            className="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-700"
+          >
+            <CheckCircle2 className="size-3.5" />
+            Aprovar
+          </Button>
+          <Button
+            size="sm"
+            variant="destructive"
+            onClick={() => abrirMotivoDialog("rejeitar_gerente")}
+          >
+            <XCircle className="size-3.5" />
+            Rejeitar
+          </Button>
+        </div>
+        {motivoDialog}
+      </>
+    );
+  }
+
+  if (situacaoOtimista === "pendente_gerente") {
+    return null;
+  }
 
   if (situacaoOtimista === "pendente_aprovacao" && isAdmin) {
     return (

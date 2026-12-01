@@ -163,18 +163,37 @@ export const getRecrutadores = unstable_cache(
     const supabase = createAdminClient();
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, nome")
+      .select("id, funcionarios(nome)")
       .eq("papel", "recrutador")
-      .order("nome");
+      .order("nome", { referencedTable: "funcionarios" });
     if (error) {
       console.error("getRecrutadores: falha ao buscar recrutadores", error);
       throw error;
     }
-    return data ?? [];
+    return (data ?? []).map((p) => ({
+      id: p.id,
+      nome: (p.funcionarios as { nome: string } | null)?.nome ?? "—",
+    }));
   },
   ["lookups-recrutadores"],
   { tags: ["recrutadores"], revalidate: 300 }
 );
+
+// Unidades que um usuário (hoje, só gerente) tem vínculo via profile_unidades
+// — usado para filtrar quais vagas pendente_gerente ele pode aprovar/rejeitar
+// na UI. Não é cacheada com unstable_cache porque é específica do usuário.
+export async function getUnidadesDoProfile(profileId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("profile_unidades")
+    .select("unidade_id")
+    .eq("profile_id", profileId);
+  if (error) {
+    console.error("getUnidadesDoProfile: falha ao buscar profile_unidades", error);
+    throw error;
+  }
+  return (data ?? []).map((row) => row.unidade_id);
+}
 
 export async function getVagasAbertasPorSetor() {
   const supabase = await createClient();

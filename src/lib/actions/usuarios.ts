@@ -73,7 +73,7 @@ export async function criarUsuario(input: {
 
   const { error: errProfile } = await admin
     .from("profiles")
-    .update({ nome: funcionario.nome, papel: input.papel, funcionario_id: funcionario.id })
+    .update({ papel: input.papel, funcionario_id: funcionario.id })
     .eq("id", data.user.id);
   if (errProfile) {
     console.error("criarUsuario: falha ao atualizar profile", errProfile);
@@ -98,20 +98,16 @@ export async function criarUsuario(input: {
 
 export async function atualizarUsuario(input: {
   id: string;
-  nome: string;
   papel: PapelUsuario;
   unidadeIds: string[];
 }) {
   const guard = await exigirAdmin();
   if (guard.error) return guard;
 
-  const nome = input.nome.trim();
-  if (!nome) return { error: "Informe o nome" };
-
   const admin = createAdminClient();
   const { error } = await admin
     .from("profiles")
-    .update({ nome, papel: input.papel })
+    .update({ papel: input.papel })
     .eq("id", input.id);
   if (error) {
     console.error("atualizarUsuario: falha ao atualizar profile", error);

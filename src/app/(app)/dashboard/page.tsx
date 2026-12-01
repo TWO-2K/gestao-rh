@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { MOTIVO_VAGA_LABEL } from "@/lib/constants";
 import { VagasPorUnidadeChart } from "@/components/dashboard/vagas-por-unidade-chart";
 import { VagasPorSetorChart } from "@/components/dashboard/vagas-por-setor-chart";
+import { VagasPorResponsavelChart } from "@/components/dashboard/vagas-por-responsavel-chart";
 import { DashboardRealtimeRefresh } from "@/components/dashboard/dashboard-realtime-refresh";
 import { ExportarVagas } from "@/components/vagas/exportar-vagas";
 import {
@@ -111,6 +112,15 @@ async function DashboardConteudo({ isAdmin }: { isAdmin: boolean }) {
           </CardHeader>
           <CardContent>
             <VagasPorUnidadeChart data={dados.porUnidade} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-medium">Vagas por responsável</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <VagasPorResponsavelChart data={dados.porResponsavel} />
           </CardContent>
         </Card>
 

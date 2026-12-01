@@ -10,8 +10,8 @@ O objetivo é substituir esse conjunto de planilhas por um sistema web único de
 
 ## Decisões de arquitetura
 
-- **Stack**: Next.js 15 (App Router) + TypeScript + Tailwind CSS + shadcn/ui. Um único projeto full-stack (UI + API routes), fácil de rodar localmente.
-- **Banco de dados**: Supabase local via Docker (Postgres + Auth + Row Level Security), iniciado com `npx supabase start`. Rodando 100% local nesta máquina por enquanto (decisão confirmada com o usuário) — migração para Supabase Cloud + deploy (Vercel) fica para uma fase posterior, quando o modelo estiver validado.
+- **Stack atual**: Next.js 16.4.6 (App Router) + React 19 + TypeScript + Tailwind CSS 4 + shadcn/ui. Um único projeto full-stack com interface, Server Actions e Route Handlers.
+- **Banco de dados atual**: Supabase remoto (Postgres + Auth + Row Level Security). A aplicação em desenvolvimento conecta ao projeto remoto configurado em `.env.local`; migrations e tipos são geridos pela Supabase CLI vinculada ao projeto.
 - **Dados**: não vou importar automaticamente os dados reais de candidatos/vagas das planilhas (dados pessoais sensíveis) como parte da implementação. Em vez disso: (1) importo apenas o catálogo de **Cargos/Setores** (não é dado pessoal, é só uma lista de referência) a partir da aba "CARGOS PARA AUTOMATIZAÇÃO" real; (2) crio dados mock realistas (mesmas unidades, cargos e padrões de status) para desenvolver e demonstrar o sistema; (3) construo uma tela de **importação de planilha** para que a própria Lanna carregue os dados reais quando o sistema estiver pronto, unidade por unidade, sob o controle dela.
 - **Tabelas/formulários**: TanStack Table (grids) + react-hook-form + zod.
 - **Importação/Exportação**: biblioteca `xlsx` (SheetJS) para ler as planilhas no import e exportar relatórios em Excel (mantém compatibilidade para quem ainda precisa enviar algo em Excel).
@@ -41,7 +41,7 @@ O objetivo é substituir esse conjunto de planilhas por um sistema web único de
 
 **Fase 0 — Fundação**
 - Scaffold Next.js + Tailwind + shadcn/ui; tokens de marca e logos (+B Mais Barato / +B Farma) extraídos das planilhas.
-- Supabase local via Docker: schema/migrations das tabelas acima, RLS por unidade, Auth (login por e-mail/senha) com papéis `admin_diretoria`/`recrutador`.
+- Supabase remoto: schema/migrations das tabelas acima, RLS por unidade, Auth (login por e-mail/senha) com papéis `admin_diretoria`/`recrutador`.
 - Seed: catálogo real de cargos/setores (~230 itens) + dados mock de vagas de exemplo nas 8 unidades.
 
 **Fase 1 — MVP: Núcleo de Vagas**
@@ -68,14 +68,16 @@ O objetivo é substituir esse conjunto de planilhas por um sistema web único de
 **Fase 5 — Futuro (fora do MVP)**
 - Portal do gestor solicitante (abrir vaga sem passar pelo RH diretamente).
 - Integração com o sistema Senior (nº Senior já existe na planilha "Radar").
-- Notificações por e-mail, deploy em nuvem (Supabase Cloud + Vercel) para acesso remoto pelas lojas.
+- Melhorias futuras de notificações e automações.
 
 ## Verificação
 
-- `npm run dev` local, validar fluxo: criar unidade → cadastrar cargo → abrir vaga → ver cálculo automático de prazo/SLA → fechar vaga com admissão → ver prazos de experiência calculados.
+- `npm run dev` com acesso ao Supabase remoto, validar fluxo: criar unidade → cadastrar cargo → abrir vaga → ver cálculo automático de prazo/SLA → fechar vaga com admissão → ver prazos de experiência calculados.
 - Conferir painel da diretoria somando corretamente vagas de todas as unidades mock.
 - Testar import de uma planilha real de exemplo (estrutura já mapeada) em ambiente de teste, sem gravar dados pessoais reais até a Lanna decidir migrar.
 
-## Status atual (2026-11-23)
+## Status atual (2026-12-01)
 
-Implementado: Fase 0, Fase 1 e parte da Fase 2 (dashboard com KPIs e gráficos). Pendente: restante da Fase 2 (Kanban, exportação Excel/PDF), Fase 3, Fase 4, Fase 5.
+Este plano registra as fases originalmente propostas; elas não são uma lista atualizada de pendências. O escopo implementado cresceu desde a versão inicial. A estrutura atual inclui autenticação, gestão de vagas (incluindo importação), dashboard e desempenho, cadastros, usuários, portal do gestor, notificações, configurações, ações de servidor e endpoint de cron para push. Também existem migrations de banco, testes unitários e fluxos E2E.
+
+Para conferir os comandos de desenvolvimento e as instruções de configuração atuais, consulte o [README](../README.md). Antes de marcar fases como concluídas ou pendentes, compare seus entregáveis com as rotas e funcionalidades existentes no código.

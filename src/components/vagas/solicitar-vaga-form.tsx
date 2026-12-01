@@ -27,6 +27,7 @@ export function SolicitarVagaForm({
   setores,
   horariosTrabalho,
   cargoSetorMap,
+  unidadesDisponiveis,
   vagaId,
   defaultValues,
   onSuccess,
@@ -35,12 +36,14 @@ export function SolicitarVagaForm({
   setores: Opcao[];
   horariosTrabalho: Opcao[];
   cargoSetorMap: Record<string, string[]>;
+  unidadesDisponiveis?: Opcao[];
   vagaId?: string;
   defaultValues?: SolicitarVagaValues;
   onSuccess?: () => void;
 }) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
+  const mostrarSeletorUnidade = !vagaId && (unidadesDisponiveis?.length ?? 0) > 1;
 
   const {
     control,
@@ -73,6 +76,10 @@ export function SolicitarVagaForm({
   }
 
   async function onSubmit(values: SolicitarVagaValues) {
+    if (mostrarSeletorUnidade && !values.unidade_id) {
+      toast.error("Selecione a unidade");
+      return;
+    }
     setSubmitting(true);
     const result = vagaId
       ? await atualizarMinhaSolicitacao(vagaId, values)
@@ -85,7 +92,7 @@ export function SolicitarVagaForm({
     }
 
     toast.success(vagaId ? "Solicitação atualizada" : "Solicitação enviada ao RH");
-    if (!vagaId) reset({ cargo_id: "", setor_id: "", motivo: "substituicao" });
+    if (!vagaId) reset({ unidade_id: "", cargo_id: "", setor_id: "", motivo: "substituicao" });
     router.refresh();
     onSuccess?.();
   }
@@ -93,6 +100,34 @@ export function SolicitarVagaForm({
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 text-sm">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {mostrarSeletorUnidade && (
+          <div className="flex flex-col gap-2">
+            <Label>Unidade</Label>
+            <Controller
+              control={control}
+              name="unidade_id"
+              render={({ field }) => (
+                <Select value={field.value || null} onValueChange={field.onChange}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Selecione a unidade">
+                      {(value: string | null) =>
+                        unidadesDisponiveis?.find((u) => u.id === value)?.nome ??
+                        "Selecione a unidade"
+                      }
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {unidadesDisponiveis?.map((u) => (
+                      <SelectItem key={u.id} value={u.id}>
+                        {u.nome}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </div>
+        )}
         <div className="flex flex-col gap-2">
           <Label>Cargo</Label>
           <Controller

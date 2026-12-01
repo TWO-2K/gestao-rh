@@ -17,7 +17,7 @@ const getProfileData = unstable_cache(
     const admin = createAdminClient();
     const { data: profile, error } = await admin
       .from("profiles")
-      .select("id, nome, papel, funcionario_id")
+      .select("id, papel, funcionario_id, funcionarios(nome)")
       .eq("id", userId)
       .single();
     if (error && error.code !== "PGRST116") {
@@ -42,7 +42,13 @@ export const getCurrentProfile = cache(async () => {
   const profile = await getProfileData(userId);
 
   return profile
-    ? { ...profile, email }
+    ? {
+        id: profile.id,
+        papel: profile.papel,
+        funcionario_id: profile.funcionario_id,
+        nome: (profile.funcionarios as { nome: string } | null)?.nome ?? (email || "Usuário"),
+        email,
+      }
     : {
         id: userId,
         nome: email || "Usuário",

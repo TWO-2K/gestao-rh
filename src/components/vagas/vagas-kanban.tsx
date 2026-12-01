@@ -26,6 +26,7 @@ type FuncionarioOpcao = {
 type Mode = "view" | "edit";
 
 const COLUNAS: { situacao: SituacaoVaga; titulo: string }[] = [
+  { situacao: "pendente_gerente", titulo: "Aguardando gerente" },
   { situacao: "pendente_aprovacao", titulo: "Pendente de aprovação" },
   { situacao: "em_aberto", titulo: "Em aberto" },
   { situacao: "fechado", titulo: "Fechado" },
@@ -34,6 +35,7 @@ const COLUNAS: { situacao: SituacaoVaga; titulo: string }[] = [
 ];
 
 const COLUNA_COR: Record<SituacaoVaga, string> = {
+  pendente_gerente: "bg-orange-500",
   pendente_aprovacao: "bg-amber-500",
   em_aberto: "bg-emerald-600",
   fechado: "bg-slate-500",
@@ -61,6 +63,7 @@ export function VagasKanban({
   isAdmin = false,
   somenteLeitura = false,
   currentUserId,
+  unidadesGerente = [],
 }: {
   vagas: VagaDetalhada[];
   unidades: Opcao[];
@@ -72,6 +75,7 @@ export function VagasKanban({
   isAdmin?: boolean;
   somenteLeitura?: boolean;
   currentUserId?: string;
+  unidadesGerente?: string[];
 }) {
   const [vagaSelecionada, setVagaSelecionada] = useState<VagaDetalhada | null>(null);
   const [modo, setModo] = useState<Mode>("view");
@@ -284,6 +288,7 @@ export function VagasKanban({
                           suspensa={vaga.suspensa}
                           variant="card"
                           isAdmin={isAdmin}
+                          isGerenteDaUnidade={unidadesGerente.includes(vaga.unidade_id)}
                           somenteLeitura={somenteLeitura}
                           recrutadorId={vaga.recrutador_id}
                           recrutadorNome={vaga.recrutador_nome}

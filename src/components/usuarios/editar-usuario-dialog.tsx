@@ -6,7 +6,6 @@ import { Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { atualizarUsuario } from "@/lib/actions/usuarios";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -43,7 +42,6 @@ export function EditarUsuarioDialog({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [nome, setNome] = useState(nomeAtual);
   const [papel, setPapel] = useState(papelAtual);
   const [unidadeIds, setUnidadeIds] = useState<string[]>(unidadeIdsAtuais);
   const [submitting, setSubmitting] = useState(false);
@@ -57,7 +55,11 @@ export function EditarUsuarioDialog({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
-    const result = await atualizarUsuario({ id, nome, papel, unidadeIds });
+    const result = await atualizarUsuario({
+      id,
+      papel,
+      unidadeIds: papel === "gerente" || papel === "gestor" ? unidadeIds : [],
+    });
     setSubmitting(false);
     if (result.error) {
       toast.error(result.error);
@@ -85,7 +87,10 @@ export function EditarUsuarioDialog({
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <Label className="text-xs text-muted-foreground">Nome</Label>
-            <Input value={nome} onChange={(e) => setNome(e.target.value)} />
+            <p className="text-sm">{nomeAtual}</p>
+            <p className="text-xs text-muted-foreground">
+              Para alterar o nome, edite o funcionário em Cadastros.
+            </p>
           </div>
           <div className="flex flex-col gap-1">
             <Label className="text-xs text-muted-foreground">Papel</Label>
@@ -104,6 +109,7 @@ export function EditarUsuarioDialog({
               </SelectContent>
             </Select>
           </div>
+          {(papel === "gerente" || papel === "gestor") && (
           <div className="flex flex-col gap-1.5">
             <Label className="text-xs text-muted-foreground">Unidades com acesso</Label>
             <div className="flex flex-wrap gap-3">
@@ -120,6 +126,7 @@ export function EditarUsuarioDialog({
               ))}
             </div>
           </div>
+          )}
           <Button type="submit" disabled={submitting} className="w-fit">
             {submitting ? "Salvando..." : "Salvar"}
           </Button>

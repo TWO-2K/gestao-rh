@@ -5,7 +5,7 @@ export async function getDashboardData() {
   const { data, error } = await supabase
     .from("vagas_detalhada")
     .select(
-      "id, situacao, status_sla, suspensa, dias_em_aberto, unidade_nome, setor_nome, motivo, periodo_experiencia_1, periodo_experiencia_2, candidato_aprovado, cargo_nome"
+      "id, situacao, status_sla, suspensa, dias_em_aberto, unidade_nome, setor_nome, motivo, periodo_experiencia_1, periodo_experiencia_2, candidato_aprovado, cargo_nome, recrutador_nome"
     );
   if (error) throw error;
 
@@ -40,6 +40,20 @@ export async function getDashboardData() {
   )
     .sort((a, b) => b.quantidade - a.quantidade)
     .slice(0, 8);
+
+  const SEM_RECRUTADOR = "Sem recrutador";
+  const porResponsavel = Object.values(
+    abertas.reduce<Record<string, { responsavel: string; quantidade: number }>>((acc, v) => {
+      const nome = v.recrutador_nome ?? SEM_RECRUTADOR;
+      acc[nome] ??= { responsavel: nome, quantidade: 0 };
+      acc[nome].quantidade += 1;
+      return acc;
+    }, {})
+  ).sort((a, b) => {
+    if (a.responsavel === SEM_RECRUTADOR) return 1;
+    if (b.responsavel === SEM_RECRUTADOR) return -1;
+    return b.quantidade - a.quantidade;
+  });
 
   const porMotivo = Object.values(
     abertas.reduce<Record<string, { motivo: string; quantidade: number }>>((acc, v) => {
@@ -76,6 +90,7 @@ export async function getDashboardData() {
     tempoMedioFechamento,
     porUnidade,
     porSetor,
+    porResponsavel,
     porMotivo,
     proximosVencimentosExperiencia,
   };

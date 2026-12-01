@@ -24,6 +24,7 @@ export function SolicitarVagaSheet({
   setores,
   horariosTrabalho,
   cargoSetorMap,
+  unidadesDisponiveis,
   trigger,
   vagaId,
   defaultValues,
@@ -34,6 +35,7 @@ export function SolicitarVagaSheet({
   setores: Opcao[];
   horariosTrabalho: Opcao[];
   cargoSetorMap: Record<string, string[]>;
+  unidadesDisponiveis?: Opcao[];
   trigger?: React.ReactElement;
   vagaId?: string;
   defaultValues?: SolicitarVagaValues;
@@ -102,6 +104,7 @@ export function SolicitarVagaSheet({
             setores={setores}
             horariosTrabalho={horariosTrabalho}
             cargoSetorMap={cargoSetorMap}
+            unidadesDisponiveis={unidadesDisponiveis}
             vagaId={vagaId}
             defaultValues={defaultValues}
             onSuccess={() => setOpen(false)}

@@ -50,6 +50,7 @@ export type VagaFormValues = z.infer<typeof vagaFormSchema>;
 // Gestor — sem acesso a recrutador, situação, candidato ou datas de fechamento.
 export const solicitarVagaSchema = z
   .object({
+    unidade_id: z.string().uuid().optional().or(z.literal("")),
     cargo_id: z.string().uuid("Selecione o cargo"),
     setor_id: z.string().uuid("Selecione o setor"),
     motivo: z.enum(["substituicao", "aumento_de_quadro"]),

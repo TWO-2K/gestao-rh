@@ -11,9 +11,10 @@
     "test:e2e:ui": "playwright test --ui",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
-    "db:push": "npx supabase db push --remote",
+    "db:push": "npx supabase db push --remote && npm run db:types",
     "db:diff": "npx supabase db diff --remote",
-    "db:migrations": "npx supabase migration list --remote"
+    "db:migrations": "npx supabase migration list --remote",
+    "db:types": "node scripts/generate-database-types.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

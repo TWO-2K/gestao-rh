@@ -92,6 +92,34 @@ async function exigirAdmin() {
   return { error: null } as const;
 }
 
+async function exigirGerenteDaUnidade(unidadeId: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Não autenticado" } as const;
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("papel")
+    .eq("id", user.id)
+    .single();
+  if (profile?.papel !== "gerente") {
+    return { error: "Sem permissão" } as const;
+  }
+
+  const { data: vinculo } = await supabase
+    .from("profile_unidades")
+    .select("profile_id")
+    .eq("profile_id", user.id)
+    .eq("unidade_id", unidadeId)
+    .maybeSingle();
+  if (!vinculo) {
+    return { error: "Você não é gerente desta unidade" } as const;
+  }
+  return { error: null } as const;
+}
+
 export async function solicitarVaga(values: SolicitarVagaValues) {
   const parsed = solicitarVagaSchema.safeParse(values);
   if (!parsed.success) {
@@ -123,12 +151,26 @@ export async function solicitarVaga(values: SolicitarVagaValues) {
     return { error: "Seu cadastro de funcionário não tem unidade definida. Fale com o RH." };
   }
 
-  const situacao = data.motivo === "aumento_de_quadro" ? "pendente_aprovacao" : "em_aberto";
+  const { data: profileUnidades } = await supabase
+    .from("profile_unidades")
+    .select("unidade_id")
+    .eq("profile_id", user.id);
+  const unidadesPermitidas = new Set([
+    funcionario.unidade_id,
+    ...(profileUnidades ?? []).map((pu) => pu.unidade_id),
+  ]);
+
+  const unidadeId = data.unidade_id || funcionario.unidade_id;
+  if (!unidadesPermitidas.has(unidadeId)) {
+    return { error: "Você não tem acesso a esta unidade." };
+  }
+
+  const situacao = data.motivo === "aumento_de_quadro" ? "pendente_aprovacao" : "pendente_gerente";
 
   const { data: novaVaga, error } = await supabase
     .from("vagas")
     .insert({
-      unidade_id: funcionario.unidade_id,
+      unidade_id: unidadeId,
       cargo_id: data.cargo_id,
       setor_id: data.setor_id,
       motivo: data.motivo,
@@ -177,6 +219,42 @@ export async function solicitarVaga(values: SolicitarVagaValues) {
         url: "/vagas",
       })
     );
+  }
+
+  if (situacao === "pendente_gerente" && novaVaga) {
+    const cargoNome = novaVaga.cargos?.nome ?? "vaga";
+    const titulo = "Nova solicitação aguardando sua aprovação";
+    const mensagem = `Solicitação de substituição para ${cargoNome} (nº ${novaVaga.numero}) aguarda aprovação do gerente da unidade.`;
+
+    // RLS de profiles só permite ler o próprio perfil ou ser admin; o gestor
+    // que solicita a vaga não tem acesso aos perfis dos gerentes via o
+    // client comum, por isso usa o client admin só para esta busca (mesmo
+    // padrão de notificarGestorVagaFechada).
+    const admin = createAdminClient();
+    const { data: gerentes } = await admin
+      .from("profile_unidades")
+      .select("profiles(id, papel)")
+      .eq("unidade_id", unidadeId);
+
+    const gerenteIds = (gerentes ?? [])
+      .map((g) => g.profiles)
+      .filter((p) => !!p && p.papel === "gerente")
+      .map((p) => p!.id);
+
+    for (const gerenteId of gerenteIds) {
+      await notificarComLog("notificar gerente de vaga pendente", () =>
+        supabase.rpc("fn_criar_notificacao", {
+          p_destinatario_id: gerenteId,
+          p_tipo: "vaga_pendente_gerente",
+          p_titulo: titulo,
+          p_mensagem: mensagem,
+          p_vaga_id: novaVaga.id,
+        })
+      );
+      await notificarComLog("enviar push de vaga pendente ao gerente", () =>
+        enviarPush(gerenteId, { titulo, mensagem, url: "/vagas" })
+      );
+    }
   }
 
   revalidatePath("/vagas");
@@ -457,6 +535,128 @@ export async function aprovarVaga(id: string) {
   return { error: null };
 }
 
+export async function aprovarVagaGerente(id: string) {
+  const supabase = await createClient();
+  const { data: vaga, error: errVaga } = await supabase
+    .from("vagas")
+    .select("unidade_id, gestor_id, numero, cargos(nome)")
+    .eq("id", id)
+    .single();
+  if (errVaga) {
+    console.error("aprovarVagaGerente: falha ao buscar vaga", errVaga);
+    return { error: errVaga.message };
+  }
+
+  const guard = await exigirGerenteDaUnidade(vaga.unidade_id);
+  if (guard.error) return guard;
+
+  const { error } = await supabase
+    .from("vagas")
+    .update({ situacao: "em_aberto" })
+    .eq("id", id);
+
+  if (error) {
+    console.error("aprovarVagaGerente: falha ao atualizar vaga", error);
+    return { error: error.message };
+  }
+
+  if (vaga?.gestor_id) {
+    const admin = createAdminClient();
+    const { data: gestorProfile } = await admin
+      .from("profiles")
+      .select("id")
+      .eq("funcionario_id", vaga.gestor_id)
+      .maybeSingle();
+
+    if (gestorProfile) {
+      const cargoNome = vaga.cargos?.nome ?? "vaga";
+      const titulo = "Solicitação de vaga aprovada pelo gerente";
+      const mensagem = `A solicitação de ${cargoNome} (nº ${vaga.numero}) foi aprovada pelo gerente da unidade e entrou em recrutamento.`;
+      await notificarComLog("notificar gestor de vaga aprovada pelo gerente", () =>
+        supabase.rpc("fn_criar_notificacao", {
+          p_destinatario_id: gestorProfile.id,
+          p_tipo: "vaga_aprovada_gerente",
+          p_titulo: titulo,
+          p_mensagem: mensagem,
+          p_vaga_id: id,
+        })
+      );
+      await notificarComLog("enviar push de vaga aprovada pelo gerente", () =>
+        enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
+      );
+    }
+  }
+
+  revalidatePath("/vagas");
+  revalidatePath("/dashboard");
+  return { error: null };
+}
+
+export async function rejeitarVagaGerente(id: string, motivo: string) {
+  const supabase = await createClient();
+  const { data: vaga, error: errVaga } = await supabase
+    .from("vagas")
+    .select("unidade_id, observacoes, gestor_id, numero, cargos(nome)")
+    .eq("id", id)
+    .single();
+  if (errVaga) {
+    console.error("rejeitarVagaGerente: falha ao buscar vaga", errVaga);
+    return { error: errVaga.message };
+  }
+
+  const guard = await exigirGerenteDaUnidade(vaga.unidade_id);
+  if (guard.error) return guard;
+
+  const motivoTratado = motivo.trim();
+  const rejeicao = `Rejeitado pelo gerente da unidade: ${motivoTratado}`;
+  const observacoes = vaga?.observacoes ? `${vaga.observacoes}\n${rejeicao}` : rejeicao;
+
+  const { error } = await supabase
+    .from("vagas")
+    .update({
+      situacao: "rejeitado",
+      observacoes,
+      data_cancelamento: new Date().toISOString().slice(0, 10),
+    })
+    .eq("id", id);
+
+  if (error) {
+    console.error("rejeitarVagaGerente: falha ao atualizar vaga", error);
+    return { error: error.message };
+  }
+
+  if (vaga?.gestor_id) {
+    const admin = createAdminClient();
+    const { data: gestorProfile } = await admin
+      .from("profiles")
+      .select("id")
+      .eq("funcionario_id", vaga.gestor_id)
+      .maybeSingle();
+
+    if (gestorProfile) {
+      const cargoNome = vaga.cargos?.nome ?? "vaga";
+      const titulo = "Solicitação de vaga rejeitada pelo gerente";
+      const mensagem = `A solicitação de ${cargoNome} (nº ${vaga.numero}) foi rejeitada pelo gerente da unidade: ${motivoTratado}.`;
+      await notificarComLog("notificar gestor de vaga rejeitada pelo gerente", () =>
+        supabase.rpc("fn_criar_notificacao", {
+          p_destinatario_id: gestorProfile.id,
+          p_tipo: "vaga_rejeitada_gerente",
+          p_titulo: titulo,
+          p_mensagem: mensagem,
+          p_vaga_id: id,
+        })
+      );
+      await notificarComLog("enviar push de vaga rejeitada pelo gerente", () =>
+        enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
+      );
+    }
+  }
+
+  revalidatePath("/vagas");
+  revalidatePath("/dashboard");
+  return { error: null };
+}
+
 export async function rejeitarVaga(id: string, motivo: string) {
   const guard = await exigirAdmin();
   if (guard.error) return guard;
@@ -587,7 +787,9 @@ export async function getHistoricoVaga(vagaId: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("historico_status")
-    .select("id, situacao_anterior, situacao_nova, tipo_evento, alterado_em, observacao, profiles(nome)")
+    .select(
+      "id, situacao_anterior, situacao_nova, tipo_evento, alterado_em, observacao, profiles(funcionarios(nome))"
+    )
     .eq("vaga_id", vagaId)
     .order("alterado_em", { ascending: false });
 

@@ -21,20 +21,28 @@ export function VagasPorUnidadeChart({
   data: { unidade: string; quantidade: number }[];
 }) {
   return (
-    <ChartContainer config={chartConfig} className="aspect-auto h-64 w-full">
-      <BarChart data={data} layout="vertical" margin={{ left: 12 }}>
-        <CartesianGrid horizontal={false} />
-        <XAxis type="number" allowDecimals={false} />
-        <YAxis
-          dataKey="unidade"
-          type="category"
-          width={110}
-          tickLine={false}
-          axisLine={false}
-        />
-        <ChartTooltip content={<ChartTooltipContent />} />
-        <Bar dataKey="quantidade" fill="var(--color-quantidade)" radius={4} />
-      </BarChart>
-    </ChartContainer>
+    <div className="overflow-x-auto">
+      <ChartContainer
+        config={chartConfig}
+        className="aspect-auto h-64"
+        style={{ minWidth: Math.max(320, data.length * 70) }}
+      >
+        <BarChart data={data}>
+          <CartesianGrid vertical={false} />
+          <XAxis
+            dataKey="unidade"
+            tickLine={false}
+            axisLine={false}
+            interval={0}
+            angle={-30}
+            textAnchor="end"
+            height={60}
+          />
+          <YAxis allowDecimals={false} />
+          <ChartTooltip content={<ChartTooltipContent />} />
+          <Bar dataKey="quantidade" fill="var(--color-quantidade)" radius={4} />
+        </BarChart>
+      </ChartContainer>
+    </div>
   );
 }

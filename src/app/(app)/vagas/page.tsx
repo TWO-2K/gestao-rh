@@ -10,6 +10,7 @@ import {
   getRecrutadores,
   getSetores,
   getUnidades,
+  getUnidadesDoProfile,
 } from "@/lib/data/lookups";
 import { VagasFiltros } from "@/components/vagas/vagas-filtros";
 import { VagasTable } from "@/components/vagas/vagas-table";
@@ -39,9 +40,11 @@ export default async function VagasPage({
   const isGestor = profile.papel === "gestor";
   const isDiretoria = profile.papel === "diretoria";
   const isAdmin = profile.papel === "admin" || isDiretoria;
-  const isRecrutador = !isGestor && !isAdmin;
-  // Diretoria só visualiza, aprova e rejeita — não edita dados da vaga.
-  const somenteLeitura = isGestor || isDiretoria;
+  const isGerente = profile.papel === "gerente";
+  const isRecrutador = !isGestor && !isAdmin && !isGerente;
+  // Diretoria e gerente só visualizam e aprovam/rejeitam as vagas pendentes
+  // que lhes cabem — não editam dados da vaga.
+  const somenteLeitura = isGestor || isDiretoria || isGerente;
   const ehKanban = params.view !== "tabela" && !isGestor;
 
   const paginaParam = Number.parseInt(params.pagina ?? "1", 10);
@@ -68,17 +71,36 @@ export default async function VagasPage({
   // Todas estas lookups são cacheadas entre requisições (unstable_cache), então
   // isso não precisa de Suspense/skeleton próprio: o cabeçalho sai pronto
   // junto com o título, sem loading visível.
-  const [unidades, cargos, setores, horariosTrabalho, funcionarios, cargoSetorMap, recrutadores] =
-    await Promise.all([
-      getUnidades(),
-      getCargos(),
-      getSetores(),
-      getHorariosTrabalho(),
-      getFuncionarios(),
-      getCargoSetorMap(),
-      isAdmin ? getRecrutadores() : Promise.resolve([]),
-    ]);
+  const [
+    unidades,
+    cargos,
+    setores,
+    horariosTrabalho,
+    funcionarios,
+    cargoSetorMap,
+    recrutadores,
+    unidadesGerente,
+  ] = await Promise.all([
+    getUnidades(),
+    getCargos(),
+    getSetores(),
+    getHorariosTrabalho(),
+    getFuncionarios(),
+    getCargoSetorMap(),
+    isAdmin ? getRecrutadores() : Promise.resolve([]),
+    isGerente ? getUnidadesDoProfile(profile.id) : Promise.resolve([]),
+  ]);
   const gestores = funcionarios.filter((f) => f.eh_gestor);
+
+  let unidadesGestor: typeof unidades = [];
+  if (isGestor) {
+    const meuFuncionario = funcionarios.find((f) => f.id === profile.funcionario_id);
+    const idsExtras = await getUnidadesDoProfile(profile.id);
+    const idsPermitidos = new Set(
+      [meuFuncionario?.unidade_id, ...idsExtras].filter((id): id is string => !!id)
+    );
+    unidadesGestor = unidades.filter((u) => idsPermitidos.has(u.id));
+  }
 
   return (
     <div className={cn("flex flex-col gap-4", ehKanban && "lg:h-full lg:min-h-0")}>
@@ -94,6 +116,7 @@ export default async function VagasPage({
               setores={setores}
               horariosTrabalho={horariosTrabalho}
               cargoSetorMap={cargoSetorMap}
+              unidadesDisponiveis={unidadesGestor}
               trigger={
                 <Button className="col-span-2 w-full sm:w-auto">
                   <Plus className="size-4" />
@@ -168,6 +191,7 @@ export default async function VagasPage({
           horariosTrabalho={horariosTrabalho}
           funcionarios={funcionarios}
           cargoSetorMap={cargoSetorMap}
+          unidadesGerente={unidadesGerente}
         />
       </Suspense>
     </div>
@@ -188,6 +212,7 @@ async function VagasConteudo({
   horariosTrabalho,
   funcionarios,
   cargoSetorMap,
+  unidadesGerente,
 }: {
   filtro: VagasFiltro;
   pagina: number;
@@ -202,6 +227,7 @@ async function VagasConteudo({
   horariosTrabalho: Awaited<ReturnType<typeof getHorariosTrabalho>>;
   funcionarios: Awaited<ReturnType<typeof getFuncionarios>>;
   cargoSetorMap: Awaited<ReturnType<typeof getCargoSetorMap>>;
+  unidadesGerente: Awaited<ReturnType<typeof getUnidadesDoProfile>>;
 }) {
   const { vagas, total } = await getVagas(
     filtro,
@@ -226,6 +252,7 @@ async function VagasConteudo({
             isAdmin={isAdmin}
             somenteLeitura={somenteLeitura}
             currentUserId={currentUserId}
+            unidadesGerente={unidadesGerente}
           />
         </div>
       ) : (

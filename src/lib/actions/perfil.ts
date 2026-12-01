@@ -15,18 +15,20 @@ export async function obterMeuPerfil() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("nome, papel, funcionario_id")
+    .select("papel, funcionario_id")
     .eq("id", user.id)
     .single();
   if (!profile) return null;
 
+  let nome = user.email ?? "";
   let assinaturaUrl: string | null = null;
   if (profile.funcionario_id) {
     const { data: funcionario } = await supabase
       .from("funcionarios")
-      .select("assinatura_path")
+      .select("nome, assinatura_path")
       .eq("id", profile.funcionario_id)
       .single();
+    if (funcionario?.nome) nome = funcionario.nome;
     if (funcionario?.assinatura_path) {
       const { data } = await supabase.storage
         .from(ASSINATURA_BUCKET)
@@ -36,7 +38,7 @@ export async function obterMeuPerfil() {
   }
 
   return {
-    nome: profile.nome as string,
+    nome,
     email: user.email ?? "",
     papel: profile.papel as string,
     assinaturaUrl,

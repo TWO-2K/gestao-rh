@@ -40,13 +40,15 @@ export async function getUsuariosComPushAtivo() {
       .from("push_subscriptions")
       .select("profile_id, created_at")
       .order("created_at", { ascending: false }),
-    supabase.from("profiles").select("id, nome"),
+    supabase.from("profiles").select("id, funcionarios(nome)"),
     admin.auth.admin.listUsers({ page: 1, perPage: 200 }),
   ]);
 
   if (error || !subs) return [];
 
-  const nomePorId = new Map((profiles ?? []).map((p) => [p.id, p.nome]));
+  const nomePorId = new Map(
+    (profiles ?? []).map((p) => [p.id, (p.funcionarios as { nome: string } | null)?.nome ?? "—"])
+  );
   const emailPorId = new Map(authList?.users.map((u) => [u.id, u.email ?? ""]));
 
   const porUsuario = new Map<

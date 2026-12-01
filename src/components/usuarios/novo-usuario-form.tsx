@@ -26,7 +26,12 @@ import {
 import type { PapelUsuario } from "@/types/database";
 
 type Opcao = { id: string; nome: string };
-type FuncionarioOpcao = { id: string; nome: string; email: string | null };
+type FuncionarioOpcao = {
+  id: string;
+  nome: string;
+  email: string | null;
+  unidade_id: string | null;
+};
 
 export function NovoUsuarioForm({
   unidades,
@@ -57,7 +62,13 @@ export function NovoUsuarioForm({
       return;
     }
     setSubmitting(true);
-    const result = await criarUsuario({ funcionarioId, email, senha, papel, unidadeIds });
+    const result = await criarUsuario({
+      funcionarioId,
+      email,
+      senha,
+      papel,
+      unidadeIds: papel === "gerente" || papel === "gestor" ? unidadeIds : [],
+    });
     setSubmitting(false);
     if (result.error) {
       toast.error(result.error);
@@ -92,7 +103,9 @@ export function NovoUsuarioForm({
               value={funcionarioId || null}
               onValueChange={(v) => {
                 setFuncionarioId(v ?? "");
-                setEmail(funcionarios.find((f) => f.id === v)?.email ?? "");
+                const funcionario = funcionarios.find((f) => f.id === v);
+                setEmail(funcionario?.email ?? "");
+                setUnidadeIds(funcionario?.unidade_id ? [funcionario.unidade_id] : []);
               }}
             >
               <SelectTrigger className="w-full">
@@ -138,7 +151,14 @@ export function NovoUsuarioForm({
           </div>
           <div className="flex flex-col gap-1">
             <Label className="text-xs text-muted-foreground">Papel</Label>
-            <Select value={papel} onValueChange={(v) => setPapel(v as typeof papel)}>
+            <Select
+              value={papel}
+              onValueChange={(v) => {
+                const novoPapel = v as typeof papel;
+                setPapel(novoPapel);
+                if (novoPapel !== "gerente" && novoPapel !== "gestor") setUnidadeIds([]);
+              }}
+            >
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -154,11 +174,9 @@ export function NovoUsuarioForm({
             </Select>
           </div>
 
+          {(papel === "gerente" || papel === "gestor") && (
           <div className="flex flex-col gap-1.5">
-            <Label className="text-xs text-muted-foreground">
-              Unidades com acesso
-              {papel === "gestor" && " (gestor usa a unidade do próprio cadastro de funcionário)"}
-            </Label>
+            <Label className="text-xs text-muted-foreground">Unidades com acesso</Label>
             <div className="flex flex-wrap gap-3">
               {unidades.map((u) => (
                 <label key={u.id} className="flex items-center gap-1.5 text-sm">
@@ -173,6 +191,7 @@ export function NovoUsuarioForm({
               ))}
             </div>
           </div>
+          )}
 
           <DialogFooter>
             <Button type="submit" disabled={submitting}>

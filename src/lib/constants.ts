@@ -11,6 +11,7 @@ export const MOTIVO_VAGA_LABEL: Record<string, string> = {
 };
 
 export const SITUACAO_VAGA_LABEL: Record<string, string> = {
+  pendente_gerente: "Aguardando gerente",
   pendente_aprovacao: "Pendente de aprovação",
   em_aberto: "Em aberto",
   fechado: "Fechado",
@@ -31,6 +32,7 @@ export const STATUS_SLA_BADGE_VARIANT: Record<string, string> = {
 };
 
 export const SITUACAO_BADGE_VARIANT: Record<string, string> = {
+  pendente_gerente: "bg-orange-500 text-white border-orange-500 dark:bg-orange-500 dark:border-orange-500",
   pendente_aprovacao: "bg-amber-500 text-white border-amber-500 dark:bg-amber-500 dark:border-amber-500",
   em_aberto: "bg-emerald-600 text-white border-emerald-600 dark:bg-emerald-500 dark:border-emerald-500",
   fechado: "bg-slate-500 text-white border-slate-500 dark:bg-slate-600 dark:border-slate-600",
@@ -73,6 +75,9 @@ export type TipoNotificacao =
   | "vaga_rejeitada"
   | "vaga_aprovada"
   | "vaga_pendente_aprovacao"
+  | "vaga_pendente_gerente"
+  | "vaga_aprovada_gerente"
+  | "vaga_rejeitada_gerente"
   | "vaga_cancelada"
   | "experiencia_1_vencendo"
   | "experiencia_2_vencendo"
@@ -85,6 +90,9 @@ export const TIPO_NOTIFICACAO_LABEL: Record<string, string> = {
   vaga_rejeitada: "Solicitação rejeitada",
   vaga_aprovada: "Solicitação aprovada",
   vaga_pendente_aprovacao: "Aguardando aprovação",
+  vaga_pendente_gerente: "Aguardando aprovação do gerente",
+  vaga_aprovada_gerente: "Aprovada pelo gerente",
+  vaga_rejeitada_gerente: "Rejeitada pelo gerente",
   vaga_cancelada: "Vaga cancelada",
   experiencia_1_vencendo: "1º período de experiência vencendo",
   experiencia_2_vencendo: "2º período de experiência vencendo",
