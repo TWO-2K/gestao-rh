@@ -29,11 +29,24 @@ export type NavItem = {
   somenteAdmin?: boolean;
   hideFromGestor?: boolean;
   hideFromDiretoria?: boolean;
+  hideFromGerente?: boolean;
 };
 
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/dashboard", label: "Painel de Gestão", icon: LayoutDashboard, hideFromGestor: true },
-  { href: "/desempenho", label: "Desempenho", icon: TrendingUp, hideFromGestor: true },
+  {
+    href: "/dashboard",
+    label: "Painel de Gestão",
+    icon: LayoutDashboard,
+    hideFromGestor: true,
+    hideFromGerente: true,
+  },
+  {
+    href: "/desempenho",
+    label: "Desempenho",
+    icon: TrendingUp,
+    hideFromGestor: true,
+    hideFromGerente: true,
+  },
   { href: "/vagas", label: "Vagas", icon: Briefcase },
   {
     href: "/cadastros",
@@ -41,25 +54,36 @@ export const NAV_ITEMS: NavItem[] = [
     icon: FolderCog,
     hideFromGestor: true,
     hideFromDiretoria: true,
+    hideFromGerente: true,
   },
-  { href: "/usuarios", label: "Usuários", icon: Users, somenteAdmin: true, hideFromGestor: true },
+  {
+    href: "/usuarios",
+    label: "Usuários",
+    icon: Users,
+    somenteAdmin: true,
+    hideFromGestor: true,
+    hideFromGerente: true,
+  },
   {
     href: "/configuracoes",
     label: "Configurações",
     icon: Settings,
     somenteAdmin: true,
     hideFromGestor: true,
+    hideFromGerente: true,
   },
 ];
 
 export function filtrarNavItems(papel: string): NavItem[] {
   const isGestor = papel === "gestor";
   const isDiretoria = papel === "diretoria";
+  const isGerente = papel === "gerente";
   return NAV_ITEMS.filter(
     (item) =>
       (!item.somenteAdmin || papel === "admin") &&
       (!isGestor || !item.hideFromGestor) &&
-      (!isDiretoria || !item.hideFromDiretoria)
+      (!isDiretoria || !item.hideFromDiretoria) &&
+      (!isGerente || !item.hideFromGerente)
   );
 }
 

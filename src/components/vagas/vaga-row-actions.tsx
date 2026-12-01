@@ -53,6 +53,7 @@ export function VagaRowActions({
   variant = "menu",
   isAdmin = false,
   isGerenteDaUnidade = false,
+  isGestor = false,
   somenteLeitura = false,
   recrutadorId = null,
   recrutadorNome = null,
@@ -64,6 +65,7 @@ export function VagaRowActions({
   variant?: "menu" | "buttons" | "card";
   isAdmin?: boolean;
   isGerenteDaUnidade?: boolean;
+  isGestor?: boolean;
   somenteLeitura?: boolean;
   recrutadorId?: string | null;
   recrutadorNome?: string | null;
@@ -298,6 +300,20 @@ export function VagaRowActions({
       </DialogContent>
     </Dialog>
   );
+
+  const vagaCancelavelPeloGestor = situacaoOtimista === "pendente_gerente";
+
+  if (isGestor && vagaCancelavelPeloGestor) {
+    return (
+      <>
+        <Button size="sm" variant="destructive" onClick={() => abrirMotivoDialog("cancelar")}>
+          <XCircle className="size-3.5" />
+          Cancelar
+        </Button>
+        {motivoDialog}
+      </>
+    );
+  }
 
   if (situacaoOtimista === "pendente_gerente" && isGerenteDaUnidade) {
     return (

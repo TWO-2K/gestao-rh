@@ -12,6 +12,7 @@ import {
 } from "@/lib/constants";
 import { VagaRowActions } from "./vaga-row-actions";
 import { VagaSheet } from "./vaga-sheet";
+import { SolicitarVagaSheet } from "./solicitar-vaga-sheet";
 import { AlertaExperiencia, AvisoAdmissaoFaltante, periodoExperienciaAtivo } from "./alerta-experiencia";
 import type { SituacaoVaga } from "@/types/database";
 import type { VagaDetalhada } from "@/lib/data/vagas";
@@ -61,6 +62,7 @@ export function VagasKanban({
   funcionarios,
   cargoSetorMap,
   isAdmin = false,
+  isGestor = false,
   somenteLeitura = false,
   currentUserId,
   unidadesGerente = [],
@@ -73,6 +75,7 @@ export function VagasKanban({
   funcionarios: FuncionarioOpcao[];
   cargoSetorMap: Record<string, string[]>;
   isAdmin?: boolean;
+  isGestor?: boolean;
   somenteLeitura?: boolean;
   currentUserId?: string;
   unidadesGerente?: string[];
@@ -81,11 +84,18 @@ export function VagasKanban({
   const [modo, setModo] = useState<Mode>("view");
   const [sheetAberto, setSheetAberto] = useState(false);
   const [colunaAtiva, setColunaAtiva] = useState<SituacaoVaga>("em_aberto");
+  const [vagaParaEditar, setVagaParaEditar] = useState<VagaDetalhada | null>(null);
+  const [editarAberto, setEditarAberto] = useState(false);
 
   function abrir(vaga: VagaDetalhada) {
     setVagaSelecionada(vaga);
     setModo("view");
     setSheetAberto(true);
+  }
+
+  function abrirEdicaoGestor(vaga: VagaDetalhada) {
+    setVagaParaEditar(vaga);
+    setEditarAberto(true);
   }
 
   const vagasPorColuna = COLUNAS.reduce(
@@ -138,7 +148,7 @@ export function VagasKanban({
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:h-full lg:min-h-0 lg:grid-cols-5">
+      <div className="flex flex-col gap-4 lg:h-full lg:min-h-0 lg:flex-row lg:gap-4 lg:overflow-x-auto">
         {COLUNAS.map((coluna) => {
         const fechadaOuCancelada =
           coluna.situacao === "fechado" ||
@@ -149,7 +159,7 @@ export function VagasKanban({
           <div
             key={coluna.situacao}
             className={cn(
-              "flex-col gap-3 lg:flex lg:h-full lg:min-h-0",
+              "flex-col gap-3 lg:flex lg:h-full lg:min-h-0 lg:w-72 lg:shrink-0",
               colunaAtiva === coluna.situacao ? "flex" : "hidden lg:flex",
             )}
           >
@@ -289,6 +299,7 @@ export function VagasKanban({
                           variant="card"
                           isAdmin={isAdmin}
                           isGerenteDaUnidade={unidadesGerente.includes(vaga.unidade_id)}
+                          isGestor={isGestor}
                           somenteLeitura={somenteLeitura}
                           recrutadorId={vaga.recrutador_id}
                           recrutadorNome={vaga.recrutador_nome}
@@ -317,8 +328,40 @@ export function VagasKanban({
         open={sheetAberto}
         onOpenChange={setSheetAberto}
         somenteLeitura={somenteLeitura}
+        isGestor={isGestor}
         currentUserId={currentUserId}
+        onEditarSolicitacao={
+          isGestor && vagaSelecionada
+            ? () => {
+                setSheetAberto(false);
+                abrirEdicaoGestor(vagaSelecionada);
+              }
+            : undefined
+        }
       />
+      {isGestor && (
+        <SolicitarVagaSheet
+          cargos={cargos}
+          setores={setores}
+          horariosTrabalho={horariosTrabalho}
+          cargoSetorMap={cargoSetorMap}
+          vagaId={vagaParaEditar?.id}
+          defaultValues={
+            vagaParaEditar
+              ? {
+                  cargo_id: vagaParaEditar.cargo_id,
+                  setor_id: vagaParaEditar.setor_id,
+                  motivo: vagaParaEditar.motivo,
+                  colaborador_substituido: vagaParaEditar.colaborador_substituido ?? "",
+                  horario_trabalho_id: vagaParaEditar.horario_trabalho_id ?? "",
+                  justificativa: vagaParaEditar.justificativa ?? "",
+                }
+              : undefined
+          }
+          open={editarAberto}
+          onOpenChange={setEditarAberto}
+        />
+      )}
     </div>
   );
 }

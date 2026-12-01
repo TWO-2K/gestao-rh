@@ -191,6 +191,7 @@ export function VagasTable({
         open={sheetAberto}
         onOpenChange={setSheetAberto}
         somenteLeitura={somenteLeitura}
+        isGestor={isGestor}
         currentUserId={currentUserId}
         onEditarSolicitacao={
           isGestor && vagaSelecionada
@@ -214,6 +215,7 @@ export function VagasTable({
                   cargo_id: vagaParaEditar.cargo_id,
                   setor_id: vagaParaEditar.setor_id,
                   motivo: vagaParaEditar.motivo,
+                  colaborador_substituido: vagaParaEditar.colaborador_substituido ?? "",
                   horario_trabalho_id: vagaParaEditar.horario_trabalho_id ?? "",
                   justificativa: vagaParaEditar.justificativa ?? "",
                 }

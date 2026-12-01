@@ -435,17 +435,15 @@ export function VagasFiltros({
         </Sheet>
       </div>
 
-      {!somenteLeitura && (
-        <Tabs
-          value={searchParams.get("view") ?? "kanban"}
-          onValueChange={(v) => setParam("view", v === "kanban" ? null : v)}
-        >
-          <TabsList>
-            <TabsTrigger value="tabela">Tabela</TabsTrigger>
-            <TabsTrigger value="kanban">Kanban</TabsTrigger>
-          </TabsList>
-        </Tabs>
-      )}
+      <Tabs
+        value={searchParams.get("view") ?? "kanban"}
+        onValueChange={(v) => setParam("view", v === "kanban" ? null : v)}
+      >
+        <TabsList>
+          <TabsTrigger value="tabela">Tabela</TabsTrigger>
+          <TabsTrigger value="kanban">Kanban</TabsTrigger>
+        </TabsList>
+      </Tabs>
       </div>
     </div>
   );

@@ -45,7 +45,7 @@ export default async function VagasPage({
   // Diretoria e gerente só visualizam e aprovam/rejeitam as vagas pendentes
   // que lhes cabem — não editam dados da vaga.
   const somenteLeitura = isGestor || isDiretoria || isGerente;
-  const ehKanban = params.view !== "tabela" && !isGestor;
+  const ehKanban = params.view !== "tabela";
 
   const paginaParam = Number.parseInt(params.pagina ?? "1", 10);
   const pagina = Number.isFinite(paginaParam) && paginaParam > 0 ? paginaParam : 1;
@@ -250,6 +250,7 @@ async function VagasConteudo({
             funcionarios={funcionarios}
             cargoSetorMap={cargoSetorMap}
             isAdmin={isAdmin}
+            isGestor={isGestor}
             somenteLeitura={somenteLeitura}
             currentUserId={currentUserId}
             unidadesGerente={unidadesGerente}
