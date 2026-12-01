@@ -527,7 +527,7 @@ export async function aprovarVagaGerente(id: string) {
     .from("vagas")
     .update(
       vaiParaDiretoria
-        ? { situacao: "pendente_aprovacao" }
+        ? { situacao: "aguardando_diretoria" }
         : { situacao: "em_aberto", data_abertura: new Date().toISOString().slice(0, 10) }
     )
     .eq("id", id);

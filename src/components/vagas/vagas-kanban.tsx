@@ -28,7 +28,7 @@ type Mode = "view" | "edit";
 
 const COLUNAS: { situacao: SituacaoVaga; titulo: string }[] = [
   { situacao: "pendente_gerente", titulo: "Aguardando gerente" },
-  { situacao: "pendente_aprovacao", titulo: "Pendente de aprovação" },
+  { situacao: "aguardando_diretoria", titulo: "Aguardando diretoria" },
   { situacao: "em_aberto", titulo: "Em aberto" },
   { situacao: "fechado", titulo: "Fechado" },
   { situacao: "cancelado", titulo: "Cancelado" },
@@ -37,7 +37,7 @@ const COLUNAS: { situacao: SituacaoVaga; titulo: string }[] = [
 
 const COLUNA_COR: Record<SituacaoVaga, string> = {
   pendente_gerente: "bg-orange-500",
-  pendente_aprovacao: "bg-amber-500",
+  aguardando_diretoria: "bg-amber-500",
   em_aberto: "bg-emerald-600",
   fechado: "bg-slate-500",
   cancelado: "bg-red-600",

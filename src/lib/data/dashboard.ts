@@ -6,7 +6,7 @@ export async function getDashboardData() {
   const emAtraso = abertas.filter((v) => v.status_sla === "em_atraso");
   const suspensas = vagas.filter((v) => v.suspensa);
   const fechadas = vagas.filter((v) => v.situacao === "fechado");
-  const pendentesAprovacao = vagas.filter((v) => v.situacao === "pendente_aprovacao");
+  const pendentesAprovacao = vagas.filter((v) => v.situacao === "aguardando_diretoria");
 
   const tempoMedioFechamento =
     fechadas.length > 0

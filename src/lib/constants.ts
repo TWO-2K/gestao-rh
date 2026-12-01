@@ -12,7 +12,7 @@ export const MOTIVO_VAGA_LABEL: Record<string, string> = {
 
 export const SITUACAO_VAGA_LABEL: Record<string, string> = {
   pendente_gerente: "Aguardando gerente",
-  pendente_aprovacao: "Pendente de aprovação",
+  aguardando_diretoria: "Aguardando diretoria",
   em_aberto: "Em aberto",
   fechado: "Fechado",
   cancelado: "Cancelado",
@@ -33,7 +33,7 @@ export const STATUS_SLA_BADGE_VARIANT: Record<string, string> = {
 
 export const SITUACAO_BADGE_VARIANT: Record<string, string> = {
   pendente_gerente: "bg-orange-500 text-white border-orange-500 dark:bg-orange-500 dark:border-orange-500",
-  pendente_aprovacao: "bg-amber-500 text-white border-amber-500 dark:bg-amber-500 dark:border-amber-500",
+  aguardando_diretoria: "bg-amber-500 text-white border-amber-500 dark:bg-amber-500 dark:border-amber-500",
   em_aberto: "bg-emerald-600 text-white border-emerald-600 dark:bg-emerald-500 dark:border-emerald-500",
   fechado: "bg-slate-500 text-white border-slate-500 dark:bg-slate-600 dark:border-slate-600",
   cancelado: "bg-red-600 text-white border-red-600 dark:bg-red-500 dark:border-red-500",

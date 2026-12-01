@@ -345,7 +345,7 @@ export function VagaRowActions({
     return null;
   }
 
-  if (situacaoOtimista === "pendente_aprovacao" && isAdmin) {
+  if (situacaoOtimista === "aguardando_diretoria" && isAdmin) {
     return (
       <>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -367,7 +367,7 @@ export function VagaRowActions({
     );
   }
 
-  if (situacaoOtimista === "pendente_aprovacao") {
+  if (situacaoOtimista === "aguardando_diretoria") {
     return null;
   }
 

@@ -750,7 +750,7 @@ export type Database = {
         | "em_aberto"
         | "fechado"
         | "cancelado"
-        | "pendente_aprovacao"
+        | "aguardando_diretoria"
         | "rejeitado"
         | "pendente_gerente"
       status_experiencia: "pendente" | "aprovado" | "reprovado"
@@ -887,7 +887,7 @@ export const Constants = {
         "em_aberto",
         "fechado",
         "cancelado",
-        "pendente_aprovacao",
+        "aguardando_diretoria",
         "rejeitado",
         "pendente_gerente",
       ],

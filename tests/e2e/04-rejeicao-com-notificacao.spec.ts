@@ -27,7 +27,7 @@ test.describe("Solicitação (motivo aumento de quadro) → rejeição pela dire
     await fecharSessao(gestor.context);
 
     const vaga = await vagaMaisRecente({ cargo_nome: CARGO });
-    expect(vaga.situacao).toBe("pendente_aprovacao");
+    expect(vaga.situacao).toBe("aguardando_diretoria");
 
     const motivoRejeicao = "Teste E2E: rejeição automatizada para validar notificação.";
 

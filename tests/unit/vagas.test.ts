@@ -41,6 +41,7 @@ function valoresVagaForm(overrides: Partial<Record<string, unknown>> = {}) {
     horario_trabalho_id: "",
     gestor_id: "",
     motivo: "substituicao" as const,
+    colaborador_substituido: "Funcionário Teste",
     justificativa: "",
     data_abertura: "2026-01-01",
     sla_dias: 20,
@@ -58,6 +59,7 @@ function valoresSolicitacao(motivo: "substituicao" | "aumento_de_quadro") {
     cargo_id: CARGO_ID,
     setor_id: SETOR_ID,
     motivo,
+    colaborador_substituido: motivo === "substituicao" ? "Funcionário Teste" : "",
     horario_trabalho_id: "",
     justificativa: "",
   };
@@ -89,41 +91,44 @@ describe("solicitarVaga", () => {
     expect(result.error).toMatch(/não está vinculada/i);
   });
 
-  it("motivo 'aumento_de_quadro' nasce pendente_aprovacao e notifica admin + diretoria", async () => {
+  it("motivo 'aumento_de_quadro' nasce pendente_gerente e notifica o(s) gerente(s) da unidade", async () => {
     const mock = createSupabaseMock();
     serverMock.createClient.mockResolvedValue(mock.supabase);
+    adminMock.createAdminClient.mockReturnValue(mock.supabase);
     mock.queueResult({ data: { funcionario_id: "func-1" } }); // profiles
     mock.queueResult({ data: { unidade_id: "unidade-1" } }); // funcionarios
+    mock.queueResult({ data: [] }); // profile_unidades (unidadesPermitidas)
     mock.queueResult({ data: { id: "vaga-1", numero: 42, cargos: { nome: "Analista" } } }); // insert .select().single()
+    mock.queueResult({ data: [{ profiles: { id: "gerente-1", papel: "gerente" } }] }); // profile_unidades (gerentes)
 
     const result = await solicitarVaga(valoresSolicitacao("aumento_de_quadro"));
 
     expect(result.error).toBeNull();
-    expect(mock.inserts[0].payload).toMatchObject({ situacao: "pendente_aprovacao" });
+    expect(mock.inserts[0].payload).toMatchObject({ situacao: "pendente_gerente" });
     expect(mock.rpc).toHaveBeenCalledWith(
-      "fn_notificar_por_papel",
-      expect.objectContaining({ p_papel: "admin" })
+      "fn_criar_notificacao",
+      expect.objectContaining({ p_destinatario_id: "gerente-1", p_tipo: "vaga_pendente_gerente" })
     );
-    expect(mock.rpc).toHaveBeenCalledWith(
-      "fn_notificar_por_papel",
-      expect.objectContaining({ p_papel: "diretoria" })
-    );
-    expect(pushMock.enviarPushPorPapel).toHaveBeenCalled();
   });
 
-  it("motivo 'substituicao' nasce em_aberto e não notifica diretoria", async () => {
+  it("motivo 'substituicao' nasce pendente_gerente e notifica o(s) gerente(s) da unidade", async () => {
     const mock = createSupabaseMock();
     serverMock.createClient.mockResolvedValue(mock.supabase);
+    adminMock.createAdminClient.mockReturnValue(mock.supabase);
     mock.queueResult({ data: { funcionario_id: "func-1" } });
     mock.queueResult({ data: { unidade_id: "unidade-1" } });
+    mock.queueResult({ data: [] }); // profile_unidades (unidadesPermitidas)
     mock.queueResult({ data: { id: "vaga-2", numero: 43, cargos: { nome: "Almoxarife" } } });
+    mock.queueResult({ data: [{ profiles: { id: "gerente-1", papel: "gerente" } }] });
 
     const result = await solicitarVaga(valoresSolicitacao("substituicao"));
 
     expect(result.error).toBeNull();
-    expect(mock.inserts[0].payload).toMatchObject({ situacao: "em_aberto" });
-    expect(mock.rpc).not.toHaveBeenCalled();
-    expect(pushMock.enviarPushPorPapel).not.toHaveBeenCalled();
+    expect(mock.inserts[0].payload).toMatchObject({ situacao: "pendente_gerente" });
+    expect(mock.rpc).toHaveBeenCalledWith(
+      "fn_criar_notificacao",
+      expect.objectContaining({ p_destinatario_id: "gerente-1", p_tipo: "vaga_pendente_gerente" })
+    );
   });
 });
 

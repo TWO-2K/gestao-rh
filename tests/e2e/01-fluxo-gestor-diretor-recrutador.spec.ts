@@ -30,7 +30,7 @@ test.describe("Fluxo A: gestor solicita → diretor aprova → recrutador assume
     await fecharSessao(gestor.context);
 
     const vaga = await vagaMaisRecente({ cargo_nome: CARGO });
-    expect(vaga.situacao).toBe("pendente_aprovacao");
+    expect(vaga.situacao).toBe("aguardando_diretoria");
 
     // 2. Diretor aprova a solicitação.
     const diretor = await novaSessao(browser, "diretor");
