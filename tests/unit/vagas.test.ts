@@ -406,6 +406,32 @@ describe("alterarSuspensaoVaga", () => {
       motivo_suspensao: "aguardando orçamento",
     });
   });
+
+  it("recrutador que suspende vaga em_aberto sem tê-la assumido é auto-atribuído como recrutador", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ data: { situacao: "em_aberto", recrutador_id: null } }); // vagaAtual
+    mock.queueResult({ data: { papel: "recrutador" } }); // obterUsuarioEPapel: profiles
+    mock.queueResult({ error: null }); // update
+
+    const result = await alterarSuspensaoVaga("vaga-1", true, "aguardando orçamento");
+
+    expect(result.error).toBeNull();
+    expect(mock.updates[0].payload).toMatchObject({ suspensa: true, recrutador_id: "user-1" });
+  });
+
+  it("não sobrescreve o recrutador já assumido ao suspender", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ data: { situacao: "em_aberto", recrutador_id: "outro-recrutador" } }); // vagaAtual
+    mock.queueResult({ data: { papel: "recrutador" } }); // obterUsuarioEPapel: profiles
+    mock.queueResult({ error: null }); // update
+
+    const result = await alterarSuspensaoVaga("vaga-1", true, "aguardando orçamento");
+
+    expect(result.error).toBeNull();
+    expect(mock.updates[0].payload).not.toHaveProperty("recrutador_id");
+  });
 });
 
 describe("criarVaga", () => {

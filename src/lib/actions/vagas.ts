@@ -966,13 +966,20 @@ export async function alterarSuspensaoVaga(
 
   const { data: vagaAtual } = await supabase
     .from("vagas")
-    .select("situacao")
+    .select("situacao, recrutador_id")
     .eq("id", id)
     .single();
 
   if (suspensa && (vagaAtual?.situacao === "cancelado" || vagaAtual?.situacao === "rejeitado")) {
     return { error: "Não é possível suspender uma vaga cancelada ou rejeitada" };
   }
+
+  const usuarioAtual = await obterUsuarioEPapel(supabase);
+  const deveAutoAssumir =
+    suspensa &&
+    usuarioAtual?.papel === "recrutador" &&
+    vagaAtual?.situacao === "em_aberto" &&
+    vagaAtual?.recrutador_id == null;
 
   const { error } = await supabase
     .from("vagas")
@@ -982,6 +989,7 @@ export async function alterarSuspensaoVaga(
       ...(!suspensa && vagaAtual?.situacao === "em_aberto"
         ? { data_abertura: new Date().toISOString().slice(0, 10) }
         : {}),
+      ...(deveAutoAssumir ? { recrutador_id: usuarioAtual.userId } : {}),
     })
     .eq("id", id);
 
