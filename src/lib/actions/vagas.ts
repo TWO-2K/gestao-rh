@@ -343,9 +343,15 @@ export async function atualizarVaga(id: string, values: VagaFormValues) {
 
   const { data: vagaAnterior } = await supabase
     .from("vagas")
-    .select("situacao, gestor_id, numero, cargos(nome)")
+    .select("situacao, gestor_id, numero, recrutador_id, cargos(nome)")
     .eq("id", id)
     .single();
+
+  const usuarioAtual = await obterUsuarioEPapel(supabase);
+  const deveAutoAssumir =
+    usuarioAtual?.papel === "recrutador" &&
+    vagaAnterior?.situacao === "em_aberto" &&
+    vagaAnterior?.recrutador_id == null;
 
   const { data: vagaAtualizada, error } = await supabase
     .from("vagas")
@@ -366,6 +372,7 @@ export async function atualizarVaga(id: string, values: VagaFormValues) {
       data_admissao: emptyToNull(data.data_admissao),
       observacoes: emptyToNull(data.observacoes),
       ...(situacao ? { situacao } : {}),
+      ...(deveAutoAssumir ? { recrutador_id: usuarioAtual.userId } : {}),
     })
     .eq("id", id)
     .select("id")
@@ -416,14 +423,21 @@ export async function alterarSituacaoVaga(
 
   const { data: vagaAnterior } = await supabase
     .from("vagas")
-    .select("situacao, gestor_id, numero, cargos(nome)")
+    .select("situacao, gestor_id, numero, recrutador_id, cargos(nome)")
     .eq("id", id)
     .single();
+
+  const usuarioAtual = await obterUsuarioEPapel(supabase);
+  const deveAutoAssumir =
+    usuarioAtual?.papel === "recrutador" &&
+    vagaAnterior?.situacao === "em_aberto" &&
+    vagaAnterior?.recrutador_id == null;
 
   const { error } = await supabase
     .from("vagas")
     .update({
       situacao,
+      ...(deveAutoAssumir ? { recrutador_id: usuarioAtual.userId } : {}),
       ...(situacao === "cancelado"
         ? {
             data_cancelamento: extra?.data_cancelamento ?? new Date().toISOString().slice(0, 10),
@@ -978,6 +992,21 @@ export async function alterarSuspensaoVaga(
   revalidatePath("/vagas");
   revalidatePath("/dashboard");
   return { error: null };
+}
+
+async function obterUsuarioEPapel(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("papel")
+    .eq("id", user.id)
+    .single();
+
+  return { userId: user.id, papel: profile?.papel ?? null };
 }
 
 async function exigirRecrutador() {

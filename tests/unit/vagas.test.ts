@@ -153,8 +153,9 @@ describe("alterarSituacaoVaga", () => {
   it("fecha com sucesso quando admissão e candidato são informados", async () => {
     const mock = createSupabaseMock();
     serverMock.createClient.mockResolvedValue(mock.supabase);
-    mock.queueResult({ data: { situacao: "em_aberto", gestor_id: null, numero: 1, cargos: null } });
-    mock.queueResult({ error: null });
+    mock.queueResult({ data: { situacao: "em_aberto", gestor_id: null, numero: 1, cargos: null } }); // vagaAnterior
+    mock.queueResult({ data: { papel: "admin" } }); // obterUsuarioEPapel: profiles
+    mock.queueResult({ error: null }); // update
 
     const result = await alterarSituacaoVaga("vaga-1", "fechado", {
       data_admissao: "2026-01-10",
@@ -166,6 +167,51 @@ describe("alterarSituacaoVaga", () => {
       situacao: "fechado",
       candidato_aprovado: "Maria",
     });
+  });
+
+  it("recrutador que fecha vaga em_aberto sem tê-la assumido é auto-atribuído como recrutador", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({
+      data: { situacao: "em_aberto", gestor_id: null, numero: 1, recrutador_id: null, cargos: null },
+    }); // vagaAnterior
+    mock.queueResult({ data: { papel: "recrutador" } }); // obterUsuarioEPapel: profiles
+    mock.queueResult({ error: null }); // update
+
+    const result = await alterarSituacaoVaga("vaga-1", "fechado", {
+      data_admissao: "2026-01-10",
+      candidato_aprovado: "Maria",
+    });
+
+    expect(result.error).toBeNull();
+    expect(mock.updates[0].payload).toMatchObject({
+      situacao: "fechado",
+      recrutador_id: "user-1",
+    });
+  });
+
+  it("não sobrescreve o recrutador quando a vaga já foi assumida por outro", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({
+      data: {
+        situacao: "em_aberto",
+        gestor_id: null,
+        numero: 1,
+        recrutador_id: "outro-recrutador",
+        cargos: null,
+      },
+    }); // vagaAnterior
+    mock.queueResult({ data: { papel: "recrutador" } }); // obterUsuarioEPapel: profiles
+    mock.queueResult({ error: null }); // update
+
+    const result = await alterarSituacaoVaga("vaga-1", "fechado", {
+      data_admissao: "2026-01-10",
+      candidato_aprovado: "Maria",
+    });
+
+    expect(result.error).toBeNull();
+    expect(mock.updates[0].payload).not.toHaveProperty("recrutador_id");
   });
 });
 
@@ -401,6 +447,7 @@ describe("atualizarVaga", () => {
     const mock = createSupabaseMock();
     serverMock.createClient.mockResolvedValue(mock.supabase);
     mock.queueResult({ data: { situacao: "em_aberto", gestor_id: "func-1", numero: 1, cargos: null } }); // vagaAnterior
+    mock.queueResult({ data: { papel: "admin" } }); // obterUsuarioEPapel: profiles
     mock.queueResult({ error: null }); // update
 
     const result = await atualizarVaga("vaga-1", valoresVagaForm());
@@ -410,12 +457,49 @@ describe("atualizarVaga", () => {
     expect(adminMock.createAdminClient).not.toHaveBeenCalled();
   });
 
+  it("recrutador que edita vaga em_aberto sem tê-la assumido é auto-atribuído como recrutador", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({
+      data: { situacao: "em_aberto", gestor_id: "func-1", numero: 1, recrutador_id: null, cargos: null },
+    }); // vagaAnterior
+    mock.queueResult({ data: { papel: "recrutador" } }); // obterUsuarioEPapel: profiles
+    mock.queueResult({ data: { id: "vaga-1" }, error: null }); // update
+
+    const result = await atualizarVaga("vaga-1", valoresVagaForm());
+
+    expect(result.error).toBeNull();
+    expect(mock.updates[0].payload).toMatchObject({ recrutador_id: "user-1" });
+  });
+
+  it("não sobrescreve o recrutador já assumido ao editar a vaga", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({
+      data: {
+        situacao: "em_aberto",
+        gestor_id: "func-1",
+        numero: 1,
+        recrutador_id: "outro-recrutador",
+        cargos: null,
+      },
+    }); // vagaAnterior
+    mock.queueResult({ data: { papel: "recrutador" } }); // obterUsuarioEPapel: profiles
+    mock.queueResult({ data: { id: "vaga-1" }, error: null }); // update
+
+    const result = await atualizarVaga("vaga-1", valoresVagaForm());
+
+    expect(result.error).toBeNull();
+    expect(mock.updates[0].payload).not.toHaveProperty("recrutador_id");
+  });
+
   it("ao fechar com admissão e candidato, notifica o gestor via client admin", async () => {
     const mock = createSupabaseMock();
     serverMock.createClient.mockResolvedValue(mock.supabase);
     mock.queueResult({
       data: { situacao: "em_aberto", gestor_id: "func-1", numero: 7, cargos: { nome: "Caixa" } },
     }); // vagaAnterior
+    mock.queueResult({ data: { papel: "admin" } }); // obterUsuarioEPapel: profiles
     mock.queueResult({ error: null }); // update
 
     const adminClientMock = createSupabaseMock();
