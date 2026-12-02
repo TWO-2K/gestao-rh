@@ -4,9 +4,9 @@ import { useOptimistic, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { alternarAtivoFuncionario } from "@/lib/actions/funcionarios";
+import { alternarAtivoColaborador } from "@/lib/actions/colaboradores";
 
-export function FuncionarioAtivoToggle({ id, ativo }: { id: string; ativo: boolean }) {
+export function ColaboradorAtivoToggle({ id, ativo }: { id: string; ativo: boolean }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [ativoOtimista, setAtivoOtimista] = useOptimistic(ativo);
@@ -14,7 +14,7 @@ export function FuncionarioAtivoToggle({ id, ativo }: { id: string; ativo: boole
   function handleClick() {
     startTransition(async () => {
       setAtivoOtimista(!ativo);
-      const result = await alternarAtivoFuncionario(id, !ativo);
+      const result = await alternarAtivoColaborador(id, !ativo);
       if (result.error) {
         toast.error(result.error);
         return;

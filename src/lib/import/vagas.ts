@@ -128,7 +128,7 @@ export function validarLinha(
     cargosPorNome: Map<string, { id: string; nome: string }>;
     setoresPorNome: Map<string, { id: string; nome: string }>;
     horariosPorNome: Map<string, { id: string; nome: string }>;
-    funcionariosPorNome: Map<string, { id: string; nome: string }>;
+    colaboradoresPorNome: Map<string, { id: string; nome: string }>;
     cargoSetorMap: Record<string, string[]>;
   }
 ): LinhaValidada {
@@ -180,7 +180,7 @@ export function validarLinha(
   let gestorId: string | null = null;
   const gestorNome = texto(original.gestor_solicitante);
   if (gestorNome) {
-    const gestor = contexto.funcionariosPorNome.get(normalizar(gestorNome));
+    const gestor = contexto.colaboradoresPorNome.get(normalizar(gestorNome));
     if (!gestor) erros.push(`Gestor "${gestorNome}" não encontrado`);
     else gestorId = gestor.id;
   }

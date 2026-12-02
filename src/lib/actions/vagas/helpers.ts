@@ -35,7 +35,7 @@ export async function notificarGestorVagaFechada(
   const { data: gestorProfile } = await admin
     .from("profiles")
     .select("id")
-    .eq("funcionario_id", vagaAnterior.gestor_id)
+    .eq("colaborador_id", vagaAnterior.gestor_id)
     .maybeSingle();
 
   if (!gestorProfile) return;

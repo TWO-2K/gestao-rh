@@ -89,7 +89,7 @@ export function EditarUsuarioDialog({
             <Label className="text-xs text-muted-foreground">Nome</Label>
             <p className="text-sm">{nomeAtual}</p>
             <p className="text-xs text-muted-foreground">
-              Para alterar o nome, edite o funcionário em Cadastros.
+              Para alterar o nome, edite o colaborador em Cadastros.
             </p>
           </div>
           <div className="flex flex-col gap-1">

@@ -4,31 +4,31 @@ import { useState, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-type TabValue = "unidades" | "setores" | "cargos" | "horarios_trabalho" | "funcionarios";
-const ABAS: TabValue[] = ["unidades", "setores", "cargos", "horarios_trabalho", "funcionarios"];
+type TabValue = "unidades" | "setores" | "cargos" | "horarios_trabalho" | "colaboradores";
+const ABAS: TabValue[] = ["unidades", "setores", "cargos", "horarios_trabalho", "colaboradores"];
 
 export function CadastrosTabs({
   unidadesAction,
   setoresAction,
   cargosAction,
   horariosTrabalhoAction,
-  funcionariosAction,
+  colaboradoresAction,
   unidadesContent,
   setoresContent,
   cargosContent,
   horariosTrabalhoContent,
-  funcionariosContent,
+  colaboradoresContent,
 }: {
   unidadesAction: ReactNode;
   setoresAction: ReactNode;
   cargosAction: ReactNode;
   horariosTrabalhoAction: ReactNode;
-  funcionariosAction: ReactNode;
+  colaboradoresAction: ReactNode;
   unidadesContent: ReactNode;
   setoresContent: ReactNode;
   cargosContent: ReactNode;
   horariosTrabalhoContent: ReactNode;
-  funcionariosContent: ReactNode;
+  colaboradoresContent: ReactNode;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -51,7 +51,7 @@ export function CadastrosTabs({
     setores: setoresAction,
     cargos: cargosAction,
     horarios_trabalho: horariosTrabalhoAction,
-    funcionarios: funcionariosAction,
+    colaboradores: colaboradoresAction,
   };
 
   return (
@@ -63,7 +63,7 @@ export function CadastrosTabs({
             <TabsTrigger value="setores">Setores</TabsTrigger>
             <TabsTrigger value="cargos">Cargos</TabsTrigger>
             <TabsTrigger value="horarios_trabalho">Horários de trabalho</TabsTrigger>
-            <TabsTrigger value="funcionarios">Funcionários</TabsTrigger>
+            <TabsTrigger value="colaboradores">Colaboradores</TabsTrigger>
           </TabsList>
         </div>
         {actions[tab]}
@@ -81,8 +81,8 @@ export function CadastrosTabs({
       <TabsContent value="horarios_trabalho" className="flex flex-col gap-4">
         {horariosTrabalhoContent}
       </TabsContent>
-      <TabsContent value="funcionarios" className="flex flex-col gap-4">
-        {funcionariosContent}
+      <TabsContent value="colaboradores" className="flex flex-col gap-4">
+        {colaboradoresContent}
       </TabsContent>
     </Tabs>
   );

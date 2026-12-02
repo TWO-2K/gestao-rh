@@ -7,7 +7,7 @@ export async function getHistoricoVaga(vagaId: string) {
   const { data, error } = await supabase
     .from("historico_status")
     .select(
-      "id, situacao_anterior, situacao_nova, tipo_evento, alterado_em, observacao, profiles(funcionarios(nome))"
+      "id, situacao_anterior, situacao_nova, tipo_evento, alterado_em, observacao, profiles(colaboradores(nome))"
     )
     .eq("vaga_id", vagaId)
     .order("alterado_em", { ascending: false });

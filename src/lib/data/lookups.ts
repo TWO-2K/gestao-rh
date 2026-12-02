@@ -125,32 +125,32 @@ export const getHorariosTrabalho = unstable_cache(
   { tags: ["horarios-trabalho"], revalidate: 300 }
 );
 
-export const getFuncionarios = unstable_cache(
+export const getColaboradores = unstable_cache(
   async () => {
     const supabase = createAdminClient();
     const { data, error } = await supabase
-      .from("funcionarios")
+      .from("colaboradores")
       .select("id, nome, email, unidade_id, eh_gestor")
       .eq("ativo", true)
       .order("nome");
     if (error) {
-      console.error("getFuncionarios: falha ao buscar funcionarios", error);
+      console.error("getColaboradores: falha ao buscar colaboradores", error);
       throw error;
     }
     return data ?? [];
   },
-  ["lookups-funcionarios-ativos-v2"],
-  { tags: ["funcionarios"], revalidate: 300 }
+  ["lookups-colaboradores-ativos-v2"],
+  { tags: ["colaboradores"], revalidate: 300 }
 );
 
-// Lista paginada para a tela de Cadastros (o quadro de funcionários real
+// Lista paginada para a tela de Cadastros (o quadro de colaboradores real
 // pode crescer para centenas de registros entre as unidades).
-export async function getFuncionariosPaginado(pagina: number, porPagina: number) {
+export async function getColaboradoresPaginado(pagina: number, porPagina: number) {
   const supabase = await createClient();
   const from = (pagina - 1) * porPagina;
   const to = from + porPagina - 1;
   const { data, count, error } = await supabase
-    .from("funcionarios")
+    .from("colaboradores")
     .select("id, nome, email, unidade_id, ativo, eh_gestor", { count: "exact" })
     .order("nome")
     .range(from, to);
@@ -163,16 +163,16 @@ export const getRecrutadores = unstable_cache(
     const supabase = createAdminClient();
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, funcionarios(nome)")
+      .select("id, colaboradores(nome)")
       .eq("papel", "recrutador")
-      .order("nome", { referencedTable: "funcionarios" });
+      .order("nome", { referencedTable: "colaboradores" });
     if (error) {
       console.error("getRecrutadores: falha ao buscar recrutadores", error);
       throw error;
     }
     return (data ?? []).map((p) => ({
       id: p.id,
-      nome: (p.funcionarios as { nome: string } | null)?.nome ?? "—",
+      nome: (p.colaboradores as { nome: string } | null)?.nome ?? "—",
     }));
   },
   ["lookups-recrutadores"],

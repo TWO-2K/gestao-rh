@@ -18,7 +18,7 @@ import type { SituacaoVaga } from "@/types/database";
 import type { VagaDetalhada } from "@/lib/data/vagas";
 
 type Opcao = { id: string; nome: string };
-type FuncionarioOpcao = {
+type ColaboradorOpcao = {
   id: string;
   nome: string;
   unidade_id: string | null;
@@ -61,7 +61,7 @@ export function VagasKanban({
   cargos,
   setores,
   horariosTrabalho,
-  funcionarios,
+  colaboradores,
   cargoSetorMap,
   isAdmin = false,
   isGestor = false,
@@ -75,7 +75,7 @@ export function VagasKanban({
   cargos: Opcao[];
   setores: Opcao[];
   horariosTrabalho: Opcao[];
-  funcionarios: FuncionarioOpcao[];
+  colaboradores: ColaboradorOpcao[];
   cargoSetorMap: Record<string, string[]>;
   isAdmin?: boolean;
   isGestor?: boolean;
@@ -328,7 +328,7 @@ export function VagasKanban({
         cargos={cargos}
         setores={setores}
         horariosTrabalho={horariosTrabalho}
-        funcionarios={funcionarios}
+        colaboradores={colaboradores}
         cargoSetorMap={cargoSetorMap}
         open={sheetAberto}
         onOpenChange={setSheetAberto}

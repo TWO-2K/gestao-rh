@@ -20,15 +20,23 @@ export function VagasPorResponsavelChart({
 }: {
   data: { responsavel: string; quantidade: number }[];
 }) {
+  if (data.length === 0) {
+    return (
+      <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+        Sem dados para exibir
+      </div>
+    );
+  }
+
   return (
     <ChartContainer config={chartConfig} className="aspect-auto h-64 w-full">
-      <BarChart data={data} layout="vertical" margin={{ left: 12 }}>
+      <BarChart data={data} layout="vertical" margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
         <CartesianGrid horizontal={false} />
         <XAxis type="number" allowDecimals={false} />
         <YAxis
           dataKey="responsavel"
           type="category"
-          width={160}
+          width={110}
           tickLine={false}
           axisLine={false}
         />

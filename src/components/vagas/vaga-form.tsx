@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/combobox";
 
 type Opcao = { id: string; nome: string };
-type FuncionarioOpcao = {
+type ColaboradorOpcao = {
   id: string;
   nome: string;
   unidade_id: string | null;
@@ -73,7 +73,7 @@ export function VagaForm({
   cargos,
   setores,
   horariosTrabalho,
-  funcionarios,
+  colaboradores,
   cargoSetorMap,
   vagaId,
   defaultValues,
@@ -85,7 +85,7 @@ export function VagaForm({
   cargos: Opcao[];
   setores: Opcao[];
   horariosTrabalho: Opcao[];
-  funcionarios: FuncionarioOpcao[];
+  colaboradores: ColaboradorOpcao[];
   cargoSetorMap: Record<string, string[]>;
   vagaId?: string;
   defaultValues?: Partial<VagaFormValues>;
@@ -178,11 +178,11 @@ export function VagaForm({
     return setores.filter((s) => ids.includes(s.id));
   }, [cargoId, cargoSetorMap, setores]);
 
-  const funcionariosDaUnidade = useMemo(() => {
-    const gestores = funcionarios.filter((f) => f.eh_gestor);
+  const colaboradoresDaUnidade = useMemo(() => {
+    const gestores = colaboradores.filter((f) => f.eh_gestor);
     if (!unidadeId) return gestores;
     return gestores.filter((f) => f.unidade_id === unidadeId);
-  }, [funcionarios, unidadeId]);
+  }, [colaboradores, unidadeId]);
 
   function handleCargoChange(id: string | null) {
     if (!id) return;
@@ -395,12 +395,12 @@ export function VagaForm({
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Selecione o gestor">
                       {(value: string | null) =>
-                        funcionarios.find((f) => f.id === value)?.nome ?? "Selecione o gestor"
+                        colaboradores.find((f) => f.id === value)?.nome ?? "Selecione o gestor"
                       }
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {funcionariosDaUnidade.map((f) => (
+                    {colaboradoresDaUnidade.map((f) => (
                       <SelectItem key={f.id} value={f.id}>
                         {f.nome}
                       </SelectItem>

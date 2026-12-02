@@ -32,7 +32,7 @@ async function exigirAdmin() {
 }
 
 export async function criarUsuario(input: {
-  funcionarioId: string;
+  colaboradorId: string;
   email: string;
   senha: string;
   papel: PapelUsuario;
@@ -47,28 +47,28 @@ export async function criarUsuario(input: {
 
   const admin = createAdminClient();
 
-  const { data: funcionario, error: errFuncionario } = await admin
-    .from("funcionarios")
+  const { data: colaborador, error: errColaborador } = await admin
+    .from("colaboradores")
     .select("id, nome, email")
-    .eq("id", parsed.data.funcionarioId)
+    .eq("id", parsed.data.colaboradorId)
     .single();
-  if (errFuncionario || !funcionario) {
-    if (errFuncionario) console.error("criarUsuario: falha ao buscar funcionário", errFuncionario);
-    return { error: "Funcionário não encontrado" };
+  if (errColaborador || !colaborador) {
+    if (errColaborador) console.error("criarUsuario: falha ao buscar colaborador", errColaborador);
+    return { error: "Colaborador não encontrado" };
   }
 
   const { data: jaPromovido } = await admin
     .from("profiles")
     .select("id")
-    .eq("funcionario_id", parsed.data.funcionarioId)
+    .eq("colaborador_id", parsed.data.colaboradorId)
     .maybeSingle();
-  if (jaPromovido) return { error: "Este funcionário já tem um usuário do sistema" };
+  if (jaPromovido) return { error: "Este colaborador já tem um usuário do sistema" };
 
   const { data, error } = await admin.auth.admin.createUser({
     email,
     password: parsed.data.senha,
     email_confirm: true,
-    user_metadata: { nome: funcionario.nome, papel: parsed.data.papel },
+    user_metadata: { nome: colaborador.nome, papel: parsed.data.papel },
   });
   if (error) {
     console.error("criarUsuario: falha ao criar usuário de autenticação", error);
@@ -77,7 +77,7 @@ export async function criarUsuario(input: {
 
   const { error: errProfile } = await admin
     .from("profiles")
-    .update({ papel: parsed.data.papel, funcionario_id: funcionario.id })
+    .update({ papel: parsed.data.papel, colaborador_id: colaborador.id })
     .eq("id", data.user.id);
   if (errProfile) {
     console.error("criarUsuario: falha ao atualizar profile", errProfile);
@@ -89,8 +89,8 @@ export async function criarUsuario(input: {
     await admin.from("profile_unidades").upsert(rows, { onConflict: "profile_id,unidade_id" });
   }
 
-  if (funcionario.email !== email) {
-    await admin.from("funcionarios").update({ email }).eq("id", funcionario.id);
+  if (colaborador.email !== email) {
+    await admin.from("colaboradores").update({ email }).eq("id", colaborador.id);
   }
 
   revalidatePath("/usuarios");

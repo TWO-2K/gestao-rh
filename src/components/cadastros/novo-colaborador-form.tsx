@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { criarFuncionario } from "@/lib/actions/funcionarios";
+import { criarColaborador } from "@/lib/actions/colaboradores";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,7 +27,7 @@ import {
 
 type Opcao = { id: string; nome: string };
 
-export function NovoFuncionarioForm({ unidades }: { unidades: Opcao[] }) {
+export function NovoColaboradorForm({ unidades }: { unidades: Opcao[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [nome, setNome] = useState("");
@@ -39,13 +39,13 @@ export function NovoFuncionarioForm({ unidades }: { unidades: Opcao[] }) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
-    const result = await criarFuncionario(nome, unidadeId, email, ehGestor);
+    const result = await criarColaborador(nome, unidadeId, email, ehGestor);
     setSubmitting(false);
     if (result.error) {
       toast.error(result.error);
       return;
     }
-    toast.success("Funcionário cadastrado");
+    toast.success("Colaborador cadastrado");
     setNome("");
     setEmail("");
     setUnidadeId("");
@@ -56,12 +56,12 @@ export function NovoFuncionarioForm({ unidades }: { unidades: Opcao[] }) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button />}>Novo funcionário</DialogTrigger>
+      <DialogTrigger render={<Button />}>Novo colaborador</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Novo funcionário</DialogTitle>
+          <DialogTitle>Novo colaborador</DialogTitle>
           <DialogDescription>
-            Cadastro necessário antes de promover o funcionário a usuário do sistema.
+            Cadastro necessário antes de promover o colaborador a usuário do sistema.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
@@ -108,7 +108,7 @@ export function NovoFuncionarioForm({ unidades }: { unidades: Opcao[] }) {
           </div>
           <DialogFooter>
             <Button type="submit" disabled={submitting}>
-              {submitting ? "Salvando..." : "Adicionar funcionário"}
+              {submitting ? "Salvando..." : "Adicionar colaborador"}
             </Button>
           </DialogFooter>
         </form>

@@ -176,7 +176,7 @@ export async function rejeitarVagaGerente(id: string, motivo: string) {
       const { data: gestorProfile } = await admin
         .from("profiles")
         .select("id")
-        .eq("funcionario_id", gestorId)
+        .eq("colaborador_id", gestorId)
         .maybeSingle();
 
       if (gestorProfile) {
@@ -243,7 +243,7 @@ export async function rejeitarVaga(id: string, motivo: string) {
       const { data: gestorProfile } = await supabase
         .from("profiles")
         .select("id")
-        .eq("funcionario_id", gestorId)
+        .eq("colaborador_id", gestorId)
         .maybeSingle();
 
       if (gestorProfile) {
@@ -303,7 +303,7 @@ export async function aprovarVagaRH(id: string) {
       const { data: gestorProfile } = await admin
         .from("profiles")
         .select("id")
-        .eq("funcionario_id", gestorId)
+        .eq("colaborador_id", gestorId)
         .maybeSingle();
 
       if (gestorProfile) {
@@ -371,7 +371,7 @@ export async function rejeitarVagaRH(id: string, motivo: string) {
       const { data: gestorProfile } = await admin
         .from("profiles")
         .select("id")
-        .eq("funcionario_id", gestorId)
+        .eq("colaborador_id", gestorId)
         .maybeSingle();
 
       if (gestorProfile) {

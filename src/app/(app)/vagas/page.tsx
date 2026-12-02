@@ -5,7 +5,7 @@ import { getVagas, type VagasFiltro } from "@/lib/data/vagas";
 import {
   getCargoSetorMap,
   getCargos,
-  getFuncionarios,
+  getColaboradores,
   getHorariosTrabalho,
   getRecrutadores,
   getSetores,
@@ -77,7 +77,7 @@ export default async function VagasPage({
     cargos,
     setores,
     horariosTrabalho,
-    funcionarios,
+    colaboradores,
     cargoSetorMap,
     recrutadores,
     unidadesGerente,
@@ -86,19 +86,19 @@ export default async function VagasPage({
     getCargos(),
     getSetores(),
     getHorariosTrabalho(),
-    getFuncionarios(),
+    getColaboradores(),
     getCargoSetorMap(),
     isAdmin ? getRecrutadores() : Promise.resolve([]),
     isGerente ? getUnidadesDoProfile(profile.id) : Promise.resolve([]),
   ]);
-  const gestores = funcionarios.filter((f) => f.eh_gestor);
+  const gestores = colaboradores.filter((f) => f.eh_gestor);
 
   let unidadesGestor: typeof unidades = [];
   if (isGestor) {
-    const meuFuncionario = funcionarios.find((f) => f.id === profile.funcionario_id);
+    const meuColaborador = colaboradores.find((f) => f.id === profile.colaborador_id);
     const idsExtras = await getUnidadesDoProfile(profile.id);
     const idsPermitidos = new Set(
-      [meuFuncionario?.unidade_id, ...idsExtras].filter((id): id is string => !!id)
+      [meuColaborador?.unidade_id, ...idsExtras].filter((id): id is string => !!id)
     );
     unidadesGestor = unidades.filter((u) => idsPermitidos.has(u.id));
   }
@@ -144,7 +144,7 @@ export default async function VagasPage({
                     cargos={cargos}
                     setores={setores}
                     horariosTrabalho={horariosTrabalho}
-                    funcionarios={funcionarios}
+                    colaboradores={colaboradores}
                     cargoSetorMap={cargoSetorMap}
                     trigger={
                       <Button className="col-span-2 w-full sm:w-auto">
@@ -191,7 +191,7 @@ export default async function VagasPage({
           cargos={cargos}
           setores={setores}
           horariosTrabalho={horariosTrabalho}
-          funcionarios={funcionarios}
+          colaboradores={colaboradores}
           cargoSetorMap={cargoSetorMap}
           unidadesGerente={unidadesGerente}
         />
@@ -213,7 +213,7 @@ async function VagasConteudo({
   cargos,
   setores,
   horariosTrabalho,
-  funcionarios,
+  colaboradores,
   cargoSetorMap,
   unidadesGerente,
 }: {
@@ -229,7 +229,7 @@ async function VagasConteudo({
   cargos: Awaited<ReturnType<typeof getCargos>>;
   setores: Awaited<ReturnType<typeof getSetores>>;
   horariosTrabalho: Awaited<ReturnType<typeof getHorariosTrabalho>>;
-  funcionarios: Awaited<ReturnType<typeof getFuncionarios>>;
+  colaboradores: Awaited<ReturnType<typeof getColaboradores>>;
   cargoSetorMap: Awaited<ReturnType<typeof getCargoSetorMap>>;
   unidadesGerente: Awaited<ReturnType<typeof getUnidadesDoProfile>>;
 }) {
@@ -251,7 +251,7 @@ async function VagasConteudo({
             cargos={cargos}
             setores={setores}
             horariosTrabalho={horariosTrabalho}
-            funcionarios={funcionarios}
+            colaboradores={colaboradores}
             cargoSetorMap={cargoSetorMap}
             isAdmin={isAdmin}
             isGestor={isGestor}
@@ -269,7 +269,7 @@ async function VagasConteudo({
             cargos={cargos}
             setores={setores}
             horariosTrabalho={horariosTrabalho}
-            funcionarios={funcionarios}
+            colaboradores={colaboradores}
             cargoSetorMap={cargoSetorMap}
             somenteLeitura={somenteLeitura}
             isGestor={isGestor}

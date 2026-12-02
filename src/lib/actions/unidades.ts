@@ -52,12 +52,12 @@ export async function alternarAtivoUnidade(id: string, ativo: boolean) {
 export async function excluirUnidade(id: string) {
   const supabase = await createClient();
 
-  const { count: funcionariosVinculados } = await supabase
-    .from("funcionarios")
+  const { count: colaboradoresVinculados } = await supabase
+    .from("colaboradores")
     .select("id", { count: "exact", head: true })
     .eq("unidade_id", id);
-  if ((funcionariosVinculados ?? 0) > 0) {
-    return { error: "Não é possível excluir: esta unidade está vinculada a funcionários." };
+  if ((colaboradoresVinculados ?? 0) > 0) {
+    return { error: "Não é possível excluir: esta unidade está vinculada a colaboradores." };
   }
 
   const { count: vagasVinculadas } = await supabase

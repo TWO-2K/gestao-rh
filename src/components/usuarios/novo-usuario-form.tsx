@@ -27,7 +27,7 @@ import {
 import type { PapelUsuario } from "@/types/database";
 
 type Opcao = { id: string; nome: string };
-type FuncionarioOpcao = {
+type ColaboradorOpcao = {
   id: string;
   nome: string;
   email: string | null;
@@ -36,19 +36,19 @@ type FuncionarioOpcao = {
 
 export function NovoUsuarioForm({
   unidades,
-  funcionarios,
+  colaboradores,
   papelAtor,
   onAdicionarOtimista,
 }: {
   unidades: Opcao[];
-  funcionarios: FuncionarioOpcao[];
+  colaboradores: ColaboradorOpcao[];
   papelAtor: PapelUsuario;
   onAdicionarOtimista?: (usuario: Usuario) => void;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
-  const [funcionarioId, setFuncionarioId] = useState("");
+  const [colaboradorId, setColaboradorId] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [papel, setPapel] = useState<PapelUsuario>("recrutador");
@@ -60,20 +60,20 @@ export function NovoUsuarioForm({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!funcionarioId) {
-      toast.error("Selecione o funcionário a promover");
+    if (!colaboradorId) {
+      toast.error("Selecione o colaborador a promover");
       return;
     }
-    const funcionario = funcionarios.find((f) => f.id === funcionarioId);
+    const colaborador = colaboradores.find((f) => f.id === colaboradorId);
     const unidadesSelecionadas =
       papel === "gerente" || papel === "gestor"
         ? unidades.filter((u) => unidadeIds.includes(u.id))
         : [];
 
-    const dadosEnvio = { funcionarioId, email, senha, papel };
+    const dadosEnvio = { colaboradorId, email, senha, papel };
 
     setOpen(false);
-    setFuncionarioId("");
+    setColaboradorId("");
     setEmail("");
     setSenha("");
     setPapel("recrutador");
@@ -81,16 +81,16 @@ export function NovoUsuarioForm({
 
     startTransition(async () => {
       onAdicionarOtimista?.({
-        id: `otimista-${dadosEnvio.funcionarioId}`,
+        id: `otimista-${dadosEnvio.colaboradorId}`,
         papel: dadosEnvio.papel,
-        funcionario_id: dadosEnvio.funcionarioId,
-        nome: funcionario?.nome ?? "",
+        colaborador_id: dadosEnvio.colaboradorId,
+        nome: colaborador?.nome ?? "",
         email: dadosEnvio.email,
         bloqueado: false,
         unidades: unidadesSelecionadas,
       });
       const result = await criarUsuario({
-        funcionarioId: dadosEnvio.funcionarioId,
+        colaboradorId: dadosEnvio.colaboradorId,
         email: dadosEnvio.email,
         senha: dadosEnvio.senha,
         papel: dadosEnvio.papel,
@@ -112,37 +112,37 @@ export function NovoUsuarioForm({
         <DialogHeader>
           <DialogTitle>Novo usuário</DialogTitle>
           <DialogDescription>
-            O funcionário precisa já estar cadastrado em Cadastros → Funcionários. Ao
-            selecionar, o e-mail cadastrado é preenchido automaticamente; se o funcionário
+            O colaborador precisa já estar cadastrado em Cadastros → Colaboradores. Ao
+            selecionar, o e-mail cadastrado é preenchido automaticamente; se o colaborador
             ainda não tiver e-mail, informe um aqui.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <Label className="text-xs text-muted-foreground">Funcionário</Label>
+            <Label className="text-xs text-muted-foreground">Colaborador</Label>
             <Select
-              value={funcionarioId || null}
+              value={colaboradorId || null}
               onValueChange={(v) => {
-                setFuncionarioId(v ?? "");
-                const funcionario = funcionarios.find((f) => f.id === v);
-                setEmail(funcionario?.email ?? "");
-                setUnidadeIds(funcionario?.unidade_id ? [funcionario.unidade_id] : []);
+                setColaboradorId(v ?? "");
+                const colaborador = colaboradores.find((f) => f.id === v);
+                setEmail(colaborador?.email ?? "");
+                setUnidadeIds(colaborador?.unidade_id ? [colaborador.unidade_id] : []);
               }}
             >
               <SelectTrigger className="w-full">
-                <SelectValue placeholder="Selecione o funcionário">
+                <SelectValue placeholder="Selecione o colaborador">
                   {(value: string | null) =>
-                    funcionarios.find((f) => f.id === value)?.nome ?? "Selecione o funcionário"
+                    colaboradores.find((f) => f.id === value)?.nome ?? "Selecione o colaborador"
                   }
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {funcionarios.length === 0 ? (
+                {colaboradores.length === 0 ? (
                   <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                    Nenhum funcionário disponível
+                    Nenhum colaborador disponível
                   </div>
                 ) : (
-                  funcionarios.map((f) => (
+                  colaboradores.map((f) => (
                     <SelectItem key={f.id} value={f.id}>
                       {f.nome}
                     </SelectItem>
@@ -158,7 +158,7 @@ export function NovoUsuarioForm({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="nome@maisbarato.com"
-              disabled={!!funcionarios.find((f) => f.id === funcionarioId)?.email}
+              disabled={!!colaboradores.find((f) => f.id === colaboradorId)?.email}
             />
           </div>
           <div className="flex flex-col gap-1">

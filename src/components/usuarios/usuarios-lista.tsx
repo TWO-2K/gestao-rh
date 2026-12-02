@@ -19,7 +19,7 @@ import { RedefinirSenhaDialog } from "@/components/usuarios/redefinir-senha-dial
 import { BloqueioToggle } from "@/components/usuarios/bloqueio-toggle";
 
 type Opcao = { id: string; nome: string };
-type FuncionarioOpcao = {
+type ColaboradorOpcao = {
   id: string;
   nome: string;
   email: string | null;
@@ -28,7 +28,7 @@ type FuncionarioOpcao = {
 export type Usuario = {
   id: string;
   papel: PapelUsuario;
-  funcionario_id: string | null;
+  colaborador_id: string | null;
   nome: string;
   email: string;
   bloqueado: boolean;
@@ -38,13 +38,13 @@ export type Usuario = {
 export function UsuariosLista({
   usuariosIniciais,
   unidades,
-  funcionarios,
+  colaboradores,
   papelAtor,
   isAdmin,
 }: {
   usuariosIniciais: Usuario[];
   unidades: Opcao[];
-  funcionarios: FuncionarioOpcao[];
+  colaboradores: ColaboradorOpcao[];
   papelAtor: PapelUsuario;
   isAdmin: boolean;
 }) {
@@ -53,11 +53,11 @@ export function UsuariosLista({
     (state, novo: Usuario) => [...state, novo]
   );
 
-  const funcionarioIdsPromovidos = new Set(
-    usuarios.map((u) => u.funcionario_id).filter((id): id is string => !!id)
+  const colaboradorIdsPromovidos = new Set(
+    usuarios.map((u) => u.colaborador_id).filter((id): id is string => !!id)
   );
-  const funcionariosDisponiveis = funcionarios.filter(
-    (f) => !funcionarioIdsPromovidos.has(f.id)
+  const colaboradoresDisponiveis = colaboradores.filter(
+    (f) => !colaboradorIdsPromovidos.has(f.id)
   );
 
   return (
@@ -66,7 +66,7 @@ export function UsuariosLista({
         {isAdmin && (
           <NovoUsuarioForm
             unidades={unidades}
-            funcionarios={funcionariosDisponiveis}
+            colaboradores={colaboradoresDisponiveis}
             papelAtor={papelAtor}
             onAdicionarOtimista={adicionarOtimista}
           />

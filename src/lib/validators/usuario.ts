@@ -10,7 +10,7 @@ const papelUsuarioEnum = z.enum([
 ]);
 
 export const criarUsuarioFormSchema = z.object({
-  funcionarioId: z.string().uuid("Selecione o funcionário a promover"),
+  colaboradorId: z.string().uuid("Selecione o colaborador a promover"),
   email: z.string().trim().email("Informe um e-mail válido"),
   senha: z.string().min(6, "A senha deve ter ao menos 6 caracteres"),
   papel: papelUsuarioEnum,

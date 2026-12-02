@@ -62,7 +62,7 @@ function valoresVagaForm(overrides: Partial<Record<string, unknown>> = {}) {
     horario_trabalho_id: "",
     gestor_id: "",
     motivo: "substituicao" as const,
-    colaborador_substituido: "Funcionário Teste",
+    colaborador_substituido: "Colaborador Teste",
     justificativa: "",
     data_abertura: "2026-01-01",
     sla_dias: 20,
@@ -80,7 +80,7 @@ function valoresSolicitacao(motivo: "substituicao" | "aumento_de_quadro") {
     cargo_id: CARGO_ID,
     setor_id: SETOR_ID,
     motivo,
-    colaborador_substituido: motivo === "substituicao" ? "Funcionário Teste" : "",
+    colaborador_substituido: motivo === "substituicao" ? "Colaborador Teste" : "",
     horario_trabalho_id: "",
     justificativa: "",
   };
@@ -102,10 +102,10 @@ describe("solicitarVaga", () => {
     expect(result.error).toBeTruthy();
   });
 
-  it("recusa quando a conta não está vinculada a um funcionário", async () => {
+  it("recusa quando a conta não está vinculada a um colaborador", async () => {
     const mock = createSupabaseMock();
     serverMock.createClient.mockResolvedValue(mock.supabase);
-    mock.queueResult({ data: { funcionario_id: null } }); // profiles
+    mock.queueResult({ data: { colaborador_id: null } }); // profiles
 
     const result = await solicitarVaga(valoresSolicitacao("substituicao"));
 
@@ -116,8 +116,8 @@ describe("solicitarVaga", () => {
     const mock = createSupabaseMock();
     serverMock.createClient.mockResolvedValue(mock.supabase);
     adminMock.createAdminClient.mockReturnValue(mock.supabase);
-    mock.queueResult({ data: { funcionario_id: "func-1" } }); // profiles
-    mock.queueResult({ data: { unidade_id: "unidade-1" } }); // funcionarios
+    mock.queueResult({ data: { colaborador_id: "func-1" } }); // profiles
+    mock.queueResult({ data: { unidade_id: "unidade-1" } }); // colaboradores
     mock.queueResult({ data: [] }); // profile_unidades (unidadesPermitidas)
     mock.queueResult({ data: { id: "vaga-1", numero: 42, cargos: { nome: "Analista" } } }); // insert .select().single()
     mock.queueResult({ data: [{ profiles: { id: "gerente-1", papel: "gerente" } }] }); // profile_unidades (gerentes)
@@ -137,7 +137,7 @@ describe("solicitarVaga", () => {
     const mock = createSupabaseMock();
     serverMock.createClient.mockResolvedValue(mock.supabase);
     adminMock.createAdminClient.mockReturnValue(mock.supabase);
-    mock.queueResult({ data: { funcionario_id: "func-1" } });
+    mock.queueResult({ data: { colaborador_id: "func-1" } });
     mock.queueResult({ data: { unidade_id: "unidade-1" } });
     mock.queueResult({ data: [] }); // profile_unidades (unidadesPermitidas)
     mock.queueResult({ data: { id: "vaga-2", numero: 43, cargos: { nome: "Almoxarife" } } });

@@ -24,7 +24,7 @@ import { AlertaExperiencia, AvisoAdmissaoFaltante, periodoExperienciaAtivo } fro
 import type { VagaDetalhada } from "@/lib/data/vagas";
 
 type Opcao = { id: string; nome: string };
-type FuncionarioOpcao = {
+type ColaboradorOpcao = {
   id: string;
   nome: string;
   unidade_id: string | null;
@@ -43,7 +43,7 @@ export function VagasTable({
   cargos,
   setores,
   horariosTrabalho,
-  funcionarios,
+  colaboradores,
   cargoSetorMap,
   somenteLeitura = false,
   isGestor = false,
@@ -55,7 +55,7 @@ export function VagasTable({
   cargos: Opcao[];
   setores: Opcao[];
   horariosTrabalho: Opcao[];
-  funcionarios: FuncionarioOpcao[];
+  colaboradores: ColaboradorOpcao[];
   cargoSetorMap: Record<string, string[]>;
   somenteLeitura?: boolean;
   isGestor?: boolean;
@@ -186,7 +186,7 @@ export function VagasTable({
         cargos={cargos}
         setores={setores}
         horariosTrabalho={horariosTrabalho}
-        funcionarios={funcionarios}
+        colaboradores={colaboradores}
         cargoSetorMap={cargoSetorMap}
         open={sheetAberto}
         onOpenChange={setSheetAberto}

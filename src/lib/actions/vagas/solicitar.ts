@@ -23,20 +23,20 @@ export async function solicitarVaga(values: SolicitarVagaValues) {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("funcionario_id")
+    .select("colaborador_id")
     .eq("id", user.id)
     .single();
-  if (!profile?.funcionario_id) {
-    return { error: "Sua conta não está vinculada a um funcionário. Fale com o RH." };
+  if (!profile?.colaborador_id) {
+    return { error: "Sua conta não está vinculada a um colaborador. Fale com o RH." };
   }
 
-  const { data: funcionario } = await supabase
-    .from("funcionarios")
+  const { data: colaborador } = await supabase
+    .from("colaboradores")
     .select("unidade_id")
-    .eq("id", profile.funcionario_id)
+    .eq("id", profile.colaborador_id)
     .single();
-  if (!funcionario?.unidade_id) {
-    return { error: "Seu cadastro de funcionário não tem unidade definida. Fale com o RH." };
+  if (!colaborador?.unidade_id) {
+    return { error: "Seu cadastro de colaborador não tem unidade definida. Fale com o RH." };
   }
 
   const { data: profileUnidades } = await supabase
@@ -44,11 +44,11 @@ export async function solicitarVaga(values: SolicitarVagaValues) {
     .select("unidade_id")
     .eq("profile_id", user.id);
   const unidadesPermitidas = new Set([
-    funcionario.unidade_id,
+    colaborador.unidade_id,
     ...(profileUnidades ?? []).map((pu) => pu.unidade_id),
   ]);
 
-  const unidadeId = data.unidade_id || funcionario.unidade_id;
+  const unidadeId = data.unidade_id || colaborador.unidade_id;
   if (!unidadesPermitidas.has(unidadeId)) {
     return { error: "Você não tem acesso a esta unidade." };
   }
@@ -65,7 +65,7 @@ export async function solicitarVaga(values: SolicitarVagaValues) {
       colaborador_substituido: emptyToNull(data.colaborador_substituido),
       horario_trabalho_id: emptyToNull(data.horario_trabalho_id),
       justificativa: emptyToNull(data.justificativa),
-      gestor_id: profile.funcionario_id,
+      gestor_id: profile.colaborador_id,
       data_abertura: new Date().toISOString().slice(0, 10),
       sla_dias: 20,
       situacao,

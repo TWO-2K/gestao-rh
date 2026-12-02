@@ -9,7 +9,7 @@ export type HistoricoItem = {
   tipo_evento: "situacao" | "suspensao" | "edicao";
   alterado_em: string;
   observacao: string | null;
-  profiles: { funcionarios: { nome: string } | null } | null;
+  profiles: { colaboradores: { nome: string } | null } | null;
 };
 
 function formatarDataHora(data: string) {
@@ -63,8 +63,8 @@ export function VagaHistorico({ historico }: { historico: HistoricoItem[] }) {
                   )}
                   <p className="text-xs text-muted-foreground">
                     {formatarDataHora(item.alterado_em)}
-                    {item.profiles?.funcionarios?.nome
-                      ? ` · ${item.profiles.funcionarios.nome}`
+                    {item.profiles?.colaboradores?.nome
+                      ? ` · ${item.profiles.colaboradores.nome}`
                       : ""}
                   </p>
                 </div>

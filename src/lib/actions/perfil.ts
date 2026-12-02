@@ -15,24 +15,24 @@ export async function obterMeuPerfil() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("papel, funcionario_id")
+    .select("papel, colaborador_id")
     .eq("id", user.id)
     .single();
   if (!profile) return null;
 
   let nome = user.email ?? "";
   let assinaturaUrl: string | null = null;
-  if (profile.funcionario_id) {
-    const { data: funcionario } = await supabase
-      .from("funcionarios")
+  if (profile.colaborador_id) {
+    const { data: colaborador } = await supabase
+      .from("colaboradores")
       .select("nome, assinatura_path")
-      .eq("id", profile.funcionario_id)
+      .eq("id", profile.colaborador_id)
       .single();
-    if (funcionario?.nome) nome = funcionario.nome;
-    if (funcionario?.assinatura_path) {
+    if (colaborador?.nome) nome = colaborador.nome;
+    if (colaborador?.assinatura_path) {
       const { data } = await supabase.storage
         .from(ASSINATURA_BUCKET)
-        .createSignedUrl(funcionario.assinatura_path, ASSINATURA_URL_TTL_SEGUNDOS);
+        .createSignedUrl(colaborador.assinatura_path, ASSINATURA_URL_TTL_SEGUNDOS);
       assinaturaUrl = data?.signedUrl ?? null;
     }
   }
@@ -65,21 +65,21 @@ export async function definirMinhaAssinatura(formData: FormData) {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("funcionario_id")
+    .select("colaborador_id")
     .eq("id", user.id)
     .single();
-  if (!profile?.funcionario_id) {
-    return { error: "Sua conta não está vinculada a um funcionário. Fale com o RH." };
+  if (!profile?.colaborador_id) {
+    return { error: "Sua conta não está vinculada a um colaborador. Fale com o RH." };
   }
 
-  const { data: funcionario } = await supabase
-    .from("funcionarios")
+  const { data: colaborador } = await supabase
+    .from("colaboradores")
     .select("assinatura_path")
-    .eq("id", profile.funcionario_id)
+    .eq("id", profile.colaborador_id)
     .single();
-  const caminhoAnterior = funcionario?.assinatura_path ?? null;
+  const caminhoAnterior = colaborador?.assinatura_path ?? null;
 
-  const caminho = `funcionarios/${profile.funcionario_id}/${Date.now()}.png`;
+  const caminho = `colaboradores/${profile.colaborador_id}/${Date.now()}.png`;
   const { error: uploadError } = await supabase.storage
     .from(ASSINATURA_BUCKET)
     .upload(caminho, file, { contentType: "image/png", upsert: false });

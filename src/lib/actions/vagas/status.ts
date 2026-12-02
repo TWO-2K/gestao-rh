@@ -122,7 +122,7 @@ export async function cancelarVaga(id: string, motivo: string) {
     const { data: gestorProfile } = await admin
       .from("profiles")
       .select("id")
-      .eq("funcionario_id", vaga.gestor_id)
+      .eq("colaborador_id", vaga.gestor_id)
       .maybeSingle();
 
     if (gestorProfile) {

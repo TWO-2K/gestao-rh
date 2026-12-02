@@ -94,7 +94,7 @@ export type Database = {
         }
         Relationships: []
       }
-      funcionarios: {
+      colaboradores: {
         Row: {
           assinatura_path: string | null
           ativo: boolean
@@ -128,7 +128,7 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "funcionarios_unidade_id_fkey"
+            foreignKeyName: "colaboradores_unidade_id_fkey"
             columns: ["unidade_id"]
             isOneToOne: false
             referencedRelation: "unidades"
@@ -337,30 +337,30 @@ export type Database = {
       }
       profiles: {
         Row: {
+          colaborador_id: string | null
           created_at: string
-          funcionario_id: string | null
           id: string
           papel: Database["public"]["Enums"]["papel_usuario"]
         }
         ComputedFields: never
         Insert: {
+          colaborador_id?: string | null
           created_at?: string
-          funcionario_id?: string | null
           id: string
           papel?: Database["public"]["Enums"]["papel_usuario"]
         }
         Update: {
+          colaborador_id?: string | null
           created_at?: string
-          funcionario_id?: string | null
           id?: string
           papel?: Database["public"]["Enums"]["papel_usuario"]
         }
         Relationships: [
           {
-            foreignKeyName: "profiles_funcionario_id_fkey"
-            columns: ["funcionario_id"]
+            foreignKeyName: "profiles_colaborador_id_fkey"
+            columns: ["colaborador_id"]
             isOneToOne: false
-            referencedRelation: "funcionarios"
+            referencedRelation: "colaboradores"
             referencedColumns: ["id"]
           },
         ]
@@ -555,7 +555,7 @@ export type Database = {
             foreignKeyName: "vagas_gestor_id_fkey"
             columns: ["gestor_id"]
             isOneToOne: false
-            referencedRelation: "funcionarios"
+            referencedRelation: "colaboradores"
             referencedColumns: ["id"]
           },
           {
@@ -647,7 +647,7 @@ export type Database = {
             foreignKeyName: "vagas_gestor_id_fkey"
             columns: ["gestor_id"]
             isOneToOne: false
-            referencedRelation: "funcionarios"
+            referencedRelation: "colaboradores"
             referencedColumns: ["id"]
           },
           {
@@ -712,7 +712,7 @@ export type Database = {
       fn_is_my_unidade: { Args: { p_unidade_id: string }; Returns: boolean }
       fn_is_recrutador: { Args: Record<PropertyKey, never>; Returns: boolean }
       fn_is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
-      fn_my_funcionario_id: {
+      fn_my_colaborador_id: {
         Args: Record<PropertyKey, never>
         Returns: string
       }

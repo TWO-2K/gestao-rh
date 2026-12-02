@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
-import { atualizarFuncionario } from "@/lib/actions/funcionarios";
+import { atualizarColaborador } from "@/lib/actions/colaboradores";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,7 +27,7 @@ import {
 
 type Opcao = { id: string; nome: string };
 
-export function EditarFuncionarioDialog({
+export function EditarColaboradorDialog({
   id,
   nome,
   email,
@@ -53,7 +53,7 @@ export function EditarFuncionarioDialog({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
-    const result = await atualizarFuncionario(
+    const result = await atualizarColaborador(
       id,
       nomeEditado,
       unidadeIdEditada,
@@ -65,7 +65,7 @@ export function EditarFuncionarioDialog({
       toast.error(result.error);
       return;
     }
-    toast.success("Funcionário atualizado");
+    toast.success("Colaborador atualizado");
     setOpen(false);
     router.refresh();
   }
@@ -89,8 +89,8 @@ export function EditarFuncionarioDialog({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Editar funcionário</DialogTitle>
-            <DialogDescription>Altere os dados do funcionário.</DialogDescription>
+            <DialogTitle>Editar colaborador</DialogTitle>
+            <DialogDescription>Altere os dados do colaborador.</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">

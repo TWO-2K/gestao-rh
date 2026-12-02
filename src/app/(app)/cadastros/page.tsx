@@ -6,7 +6,7 @@ import {
   getCargoSetorMap,
   getCargosComSetores,
   getCargosPaginado,
-  getFuncionariosPaginado,
+  getColaboradoresPaginado,
   getHorariosTrabalho,
   getSetores,
   getVagasAbertasPorSetor,
@@ -27,9 +27,9 @@ import { CadastrosTabs } from "@/components/cadastros/cadastros-tabs";
 import { NovaUnidadeForm } from "@/components/cadastros/nova-unidade-form";
 import { UnidadeAtivoToggle } from "@/components/cadastros/unidade-ativo-switch";
 import { EditarUnidadeDialog } from "@/components/cadastros/editar-unidade-dialog";
-import { NovoFuncionarioForm } from "@/components/cadastros/novo-funcionario-form";
-import { FuncionarioAtivoToggle } from "@/components/cadastros/funcionario-ativo-switch";
-import { EditarFuncionarioDialog } from "@/components/cadastros/editar-funcionario-dialog";
+import { NovoColaboradorForm } from "@/components/cadastros/novo-colaborador-form";
+import { ColaboradorAtivoToggle } from "@/components/cadastros/colaborador-ativo-switch";
+import { EditarColaboradorDialog } from "@/components/cadastros/editar-colaborador-dialog";
 import { NovoCargoForm } from "@/components/cadastros/novo-cargo-form";
 import { EditarCargoDialog } from "@/components/cadastros/editar-cargo-dialog";
 import { NovoSetorForm } from "@/components/cadastros/novo-setor-form";
@@ -64,7 +64,7 @@ export default async function CadastrosPage({
   const podeEditar = profile.papel === "admin" || profile.papel === "recrutador";
 
   const paginaCargos = paginaDaUrl(params.pagina_cargos);
-  const paginaFuncionarios = paginaDaUrl(params.pagina_funcionarios);
+  const paginaColaboradores = paginaDaUrl(params.pagina_colaboradores);
 
   return (
     <div className="flex flex-col gap-4">
@@ -76,13 +76,13 @@ export default async function CadastrosPage({
       </div>
 
       <Suspense
-        key={`${paginaCargos}-${paginaFuncionarios}`}
+        key={`${paginaCargos}-${paginaColaboradores}`}
         fallback={<CadastrosConteudoSkeleton />}
       >
         <CadastrosConteudo
           podeEditar={podeEditar}
           paginaCargos={paginaCargos}
-          paginaFuncionarios={paginaFuncionarios}
+          paginaColaboradores={paginaColaboradores}
         />
       </Suspense>
     </div>
@@ -92,18 +92,18 @@ export default async function CadastrosPage({
 async function CadastrosConteudo({
   podeEditar,
   paginaCargos,
-  paginaFuncionarios,
+  paginaColaboradores,
 }: {
   podeEditar: boolean;
   paginaCargos: number;
-  paginaFuncionarios: number;
+  paginaColaboradores: number;
 }) {
   const [
     unidades,
     cargosComSetores,
     { data: cargosOrdenados, total: totalCargos },
     cargoSetorMap,
-    { data: funcionarios, total: totalFuncionarios },
+    { data: colaboradores, total: totalColaboradores },
     setores,
     horariosTrabalho,
     vagasAbertasPorSetor,
@@ -112,7 +112,7 @@ async function CadastrosConteudo({
     getCargosComSetores(),
     getCargosPaginado(paginaCargos, POR_PAGINA),
     getCargoSetorMap(),
-    getFuncionariosPaginado(paginaFuncionarios, POR_PAGINA),
+    getColaboradoresPaginado(paginaColaboradores, POR_PAGINA),
     getSetores(),
     getHorariosTrabalho(),
     getVagasAbertasPorSetor(),
@@ -127,7 +127,7 @@ async function CadastrosConteudo({
   }
 
   const totalPaginasCargos = Math.max(1, Math.ceil(totalCargos / POR_PAGINA));
-  const totalPaginasFuncionarios = Math.max(1, Math.ceil(totalFuncionarios / POR_PAGINA));
+  const totalPaginasColaboradores = Math.max(1, Math.ceil(totalColaboradores / POR_PAGINA));
 
   return (
       <CadastrosTabs
@@ -135,7 +135,7 @@ async function CadastrosConteudo({
         setoresAction={podeEditar ? <NovoSetorForm /> : undefined}
         cargosAction={podeEditar ? <NovoCargoForm setores={setores} /> : undefined}
         horariosTrabalhoAction={podeEditar ? <NovoHorarioTrabalhoForm /> : undefined}
-        funcionariosAction={podeEditar ? <NovoFuncionarioForm unidades={unidades} /> : undefined}
+        colaboradoresAction={podeEditar ? <NovoColaboradorForm unidades={unidades} /> : undefined}
         unidadesContent={
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {unidades.map((u) => (
@@ -286,7 +286,7 @@ async function CadastrosConteudo({
             </Table>
           </div>
         }
-        funcionariosContent={
+        colaboradoresContent={
           <div className="flex flex-col gap-4">
             <div className="hidden overflow-x-auto rounded-md border bg-card sm:block">
               <Table>
@@ -301,7 +301,7 @@ async function CadastrosConteudo({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {funcionarios.map((f) => (
+                  {colaboradores.map((f) => (
                     <TableRow key={f.id}>
                       <TableCell className="font-medium">{f.nome}</TableCell>
                       <TableCell>{f.email ?? "—"}</TableCell>
@@ -319,7 +319,7 @@ async function CadastrosConteudo({
                       {podeEditar && (
                         <TableCell>
                           <div className="flex items-center gap-2">
-                            <EditarFuncionarioDialog
+                            <EditarColaboradorDialog
                               id={f.id}
                               nome={f.nome}
                               email={f.email}
@@ -327,7 +327,7 @@ async function CadastrosConteudo({
                               ehGestor={f.eh_gestor}
                               unidades={unidades}
                             />
-                            <FuncionarioAtivoToggle id={f.id} ativo={f.ativo} />
+                            <ColaboradorAtivoToggle id={f.id} ativo={f.ativo} />
                           </div>
                         </TableCell>
                       )}
@@ -338,7 +338,7 @@ async function CadastrosConteudo({
             </div>
 
             <div className="flex flex-col gap-3 sm:hidden">
-              {funcionarios.map((f) => (
+              {colaboradores.map((f) => (
                 <Card key={f.id}>
                   <CardContent className="flex flex-col gap-3 py-4">
                     <div className="flex items-start justify-between gap-2">
@@ -358,7 +358,7 @@ async function CadastrosConteudo({
                     </div>
                     {podeEditar && (
                       <div className="flex items-center gap-2">
-                        <EditarFuncionarioDialog
+                        <EditarColaboradorDialog
                           id={f.id}
                           nome={f.nome}
                           email={f.email}
@@ -366,7 +366,7 @@ async function CadastrosConteudo({
                           ehGestor={f.eh_gestor}
                           unidades={unidades}
                         />
-                        <FuncionarioAtivoToggle id={f.id} ativo={f.ativo} />
+                        <ColaboradorAtivoToggle id={f.id} ativo={f.ativo} />
                       </div>
                     )}
                   </CardContent>
@@ -376,9 +376,9 @@ async function CadastrosConteudo({
 
             <div className="px-4">
               <PaginationControls
-                paginaAtual={paginaFuncionarios}
-                totalPaginas={totalPaginasFuncionarios}
-                paramName="pagina_funcionarios"
+                paginaAtual={paginaColaboradores}
+                totalPaginas={totalPaginasColaboradores}
+                paramName="pagina_colaboradores"
               />
             </div>
           </div>

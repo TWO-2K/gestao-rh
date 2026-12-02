@@ -1,7 +1,7 @@
 // Importa unidades, setores, cargos (e os vínculos cargo_setor) do Supabase
 // local para o Supabase remoto, sem sobrescrever o que já existe no remoto
 // (match por "nome", que é unique nas três tabelas) e sem alterar ids já
-// existentes no remoto (evita quebrar FKs de vagas/funcionarios/profile_unidades).
+// existentes no remoto (evita quebrar FKs de vagas/colaboradores/profile_unidades).
 //
 // Uso: node scripts/sync-unidades-setores-cargos.mjs
 

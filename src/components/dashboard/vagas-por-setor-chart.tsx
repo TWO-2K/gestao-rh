@@ -20,14 +20,22 @@ export function VagasPorSetorChart({
 }: {
   data: { setor: string; quantidade: number }[];
 }) {
+  if (data.length === 0) {
+    return (
+      <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+        Sem dados para exibir
+      </div>
+    );
+  }
+
   return (
     <div className="overflow-x-auto">
       <ChartContainer
         config={chartConfig}
-        className="aspect-auto h-64"
+        className="aspect-auto h-64 w-full"
         style={{ minWidth: Math.max(320, data.length * 70) }}
       >
-        <BarChart data={data}>
+        <BarChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
           <CartesianGrid vertical={false} />
           <XAxis
             dataKey="setor"
@@ -38,7 +46,7 @@ export function VagasPorSetorChart({
             textAnchor="end"
             height={60}
           />
-          <YAxis allowDecimals={false} />
+          <YAxis allowDecimals={false} width={32} />
           <ChartTooltip content={<ChartTooltipContent />} />
           <Bar dataKey="quantidade" fill="var(--color-quantidade)" radius={4} />
         </BarChart>

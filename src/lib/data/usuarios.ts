@@ -7,25 +7,25 @@ export async function getUsuarios() {
 
   const [{ data: profiles }, { data: profileUnidades }, { data: authList }] =
     await Promise.all([
-      supabase.from("profiles").select("id, papel, funcionario_id"),
+      supabase.from("profiles").select("id, papel, colaborador_id"),
       supabase.from("profile_unidades").select("profile_id, unidades(id, nome)"),
       admin.auth.admin.listUsers({ page: 1, perPage: 200 }),
     ]);
 
-  const funcionarioIds = (profiles ?? [])
-    .filter((p) => p.funcionario_id)
-    .map((p) => p.funcionario_id as string);
-  const { data: funcionariosComUnidade } = funcionarioIds.length
+  const colaboradorIds = (profiles ?? [])
+    .filter((p) => p.colaborador_id)
+    .map((p) => p.colaborador_id as string);
+  const { data: colaboradoresComUnidade } = colaboradorIds.length
     ? await supabase
-        .from("funcionarios")
+        .from("colaboradores")
         .select("id, nome, unidades(id, nome)")
-        .in("id", funcionarioIds)
+        .in("id", colaboradorIds)
     : { data: [] };
-  const funcionarioPorId = new Map(
-    (funcionariosComUnidade ?? []).map((f) => [f.id, f])
+  const colaboradorPorId = new Map(
+    (colaboradoresComUnidade ?? []).map((f) => [f.id, f])
   );
-  const unidadePorFuncionario = new Map(
-    (funcionariosComUnidade ?? []).map((f) => [
+  const unidadePorColaborador = new Map(
+    (colaboradoresComUnidade ?? []).map((f) => [
       f.id,
       f.unidades as unknown as { id: string; nome: string } | null,
     ])
@@ -48,13 +48,13 @@ export async function getUsuarios() {
   }
 
   const usuarios = (profiles ?? []).map((p) => {
-    const nome = (p.funcionario_id ? funcionarioPorId.get(p.funcionario_id)?.nome : null) ?? "—";
+    const nome = (p.colaborador_id ? colaboradorPorId.get(p.colaborador_id)?.nome : null) ?? "—";
     if (p.papel === "gestor") {
-      const unidadeFuncionario =
-        p.funcionario_id ? unidadePorFuncionario.get(p.funcionario_id) : null;
+      const unidadeColaborador =
+        p.colaborador_id ? unidadePorColaborador.get(p.colaborador_id) : null;
       const unidadesExtras = unidadesPorProfile.get(p.id) ?? [];
       const todas = new Map(
-        [unidadeFuncionario, ...unidadesExtras]
+        [unidadeColaborador, ...unidadesExtras]
           .filter((u): u is { id: string; nome: string } => !!u)
           .map((u) => [u.id, u])
       );

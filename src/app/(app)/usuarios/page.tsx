@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/data/profile";
 import { getUsuarios } from "@/lib/data/usuarios";
-import { getAllUnidades, getFuncionarios } from "@/lib/data/lookups";
+import { getAllUnidades, getColaboradores } from "@/lib/data/lookups";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { PapelUsuario } from "@/types/database";
 import { UsuariosLista } from "@/components/usuarios/usuarios-lista";
@@ -39,17 +39,17 @@ async function UsuariosConteudo({
   isAdmin: boolean;
   papelAtor: PapelUsuario;
 }) {
-  const [usuarios, unidades, funcionarios] = await Promise.all([
+  const [usuarios, unidades, colaboradores] = await Promise.all([
     getUsuarios(),
     getAllUnidades(),
-    getFuncionarios(),
+    getColaboradores(),
   ]);
 
   return (
     <UsuariosLista
       usuariosIniciais={usuarios}
       unidades={unidades}
-      funcionarios={funcionarios}
+      colaboradores={colaboradores}
       papelAtor={papelAtor}
       isAdmin={isAdmin}
     />

@@ -5,18 +5,18 @@ import { createClient } from "@/lib/supabase/server";
 import {
   getCargos,
   getCargoSetorMap,
-  getFuncionarios,
+  getColaboradores,
   getHorariosTrabalho,
   getSetores,
 } from "@/lib/data/lookups";
 import { normalizar, validarLinha, type LinhaBruta, type LinhaValidada } from "@/lib/import/vagas";
 
 async function montarContexto() {
-  const [cargos, setores, horarios, funcionarios, cargoSetorMap] = await Promise.all([
+  const [cargos, setores, horarios, colaboradores, cargoSetorMap] = await Promise.all([
     getCargos(),
     getSetores(),
     getHorariosTrabalho(),
-    getFuncionarios(),
+    getColaboradores(),
     getCargoSetorMap(),
   ]);
 
@@ -24,7 +24,7 @@ async function montarContexto() {
     cargosPorNome: new Map(cargos.map((c) => [normalizar(c.nome), c])),
     setoresPorNome: new Map(setores.map((s) => [normalizar(s.nome), s])),
     horariosPorNome: new Map(horarios.map((h) => [normalizar(h.nome), h])),
-    funcionariosPorNome: new Map(funcionarios.map((f) => [normalizar(f.nome), f])),
+    colaboradoresPorNome: new Map(colaboradores.map((f) => [normalizar(f.nome), f])),
     cargoSetorMap,
   };
 }

@@ -63,7 +63,7 @@ import type { VagaDetalhada } from "@/lib/data/vagas";
 import type { StatusExperiencia } from "@/types/database";
 
 type Opcao = { id: string; nome: string };
-type FuncionarioOpcao = {
+type ColaboradorOpcao = {
   id: string;
   nome: string;
   unidade_id: string | null;
@@ -196,7 +196,7 @@ export function VagaSheet({
   cargos,
   setores,
   horariosTrabalho,
-  funcionarios,
+  colaboradores,
   cargoSetorMap,
   vaga = null,
   mode: modeProp,
@@ -212,7 +212,7 @@ export function VagaSheet({
   cargos: Opcao[];
   setores: Opcao[];
   horariosTrabalho: Opcao[];
-  funcionarios: FuncionarioOpcao[];
+  colaboradores: ColaboradorOpcao[];
   cargoSetorMap: Record<string, string[]>;
   vaga?: VagaDetalhada | null;
   mode?: Mode;
@@ -576,7 +576,7 @@ export function VagaSheet({
               cargos={cargos}
               setores={setores}
               horariosTrabalho={horariosTrabalho}
-              funcionarios={funcionarios}
+              colaboradores={colaboradores}
               cargoSetorMap={cargoSetorMap}
               vagaId={mode === "edit" ? vaga?.id : undefined}
               defaultValues={vaga ? vagaParaFormValues(vaga) : undefined}

@@ -125,7 +125,7 @@ export function EditarUnidadeDialog({
             <AlertDialogTitle>Excluir unidade?</AlertDialogTitle>
             <AlertDialogDescription>
               Esta ação remove a unidade &quot;{nome}&quot; permanentemente. Unidades vinculadas a
-              vagas ou funcionários não podem ser excluídas.
+              vagas ou colaboradores não podem ser excluídas.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
