@@ -12,6 +12,15 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -47,6 +56,7 @@ import {
 import type { SituacaoVaga } from "@/types/database";
 
 type MotivoAcao = "cancelar" | "rejeitar" | "rejeitar_gerente" | "rejeitar_rh";
+type AprovarAcao = "gerente" | "diretoria" | "rh";
 
 export function VagaRowActions({
   vagaId,
@@ -81,8 +91,8 @@ export function VagaRowActions({
   const [suspensaOtimista, setSuspensaOtimista] = useOptimistic(suspensa);
   const [recrutadorIdOtimista, setRecrutadorIdOtimista] = useOptimistic(recrutadorId);
   const [motivoAcao, setMotivoAcao] = useState<MotivoAcao | null>(null);
+  const [aprovarAcao, setAprovarAcao] = useState<AprovarAcao | null>(null);
   const [motivoTexto, setMotivoTexto] = useState("");
-  const [enviando, setEnviando] = useState(false);
   const [fecharDialogAberto, setFecharDialogAberto] = useState(false);
   const [candidatoAprovado, setCandidatoAprovado] = useState("");
   const [dataAdmissao, setDataAdmissao] = useState("");
@@ -110,22 +120,26 @@ export function VagaRowActions({
     setFecharDialogAberto(true);
   }
 
-  async function confirmarFechamento() {
-    setEnviando(true);
-    const result = await alterarSituacaoVaga(vagaId, "fechado", {
-      data_fechamento: dataFechamento,
-      data_admissao: dataAdmissao,
-      candidato_aprovado: candidatoAprovado,
-    });
-    setEnviando(false);
-
-    if (result.error) {
-      toast.error(result.error);
-      return;
-    }
-    toast.success("Vaga fechada");
+  function confirmarFechamento() {
+    const candidato = candidatoAprovado;
+    const admissao = dataAdmissao;
+    const fechamento = dataFechamento;
     setFecharDialogAberto(false);
-    router.refresh();
+    const toastId = toast.loading("Fechando vaga...");
+    startTransition(async () => {
+      const result = await alterarSituacaoVaga(vagaId, "fechado", {
+        data_fechamento: fechamento,
+        data_admissao: admissao,
+        candidato_aprovado: candidato,
+      });
+      if (result.error) {
+        toast.error(result.error, { id: toastId });
+        router.refresh();
+        return;
+      }
+      toast.success("Vaga fechada", { id: toastId });
+      router.refresh();
+    });
   }
 
   function alternarSuspensao() {
@@ -142,34 +156,28 @@ export function VagaRowActions({
     });
   }
 
-  async function aprovar() {
-    const result = await aprovarVaga(vagaId);
-    if (result.error) {
-      toast.error(result.error);
-      return;
-    }
-    toast.success("Vaga aprovada");
-    router.refresh();
-  }
+  function confirmarAprovacao() {
+    const acao = aprovarAcao;
+    setAprovarAcao(null);
+    const toastId = toast.loading("Aprovando vaga...");
+    startTransition(async () => {
+      const result =
+        acao === "gerente"
+          ? await aprovarVagaGerente(vagaId)
+          : acao === "rh"
+            ? await aprovarVagaRH(vagaId)
+            : await aprovarVaga(vagaId);
 
-  async function aprovarComoGerente() {
-    const result = await aprovarVagaGerente(vagaId);
-    if (result.error) {
-      toast.error(result.error);
-      return;
-    }
-    toast.success("Vaga aprovada");
-    router.refresh();
-  }
-
-  async function aprovarComoRH() {
-    const result = await aprovarVagaRH(vagaId);
-    if (result.error) {
-      toast.error(result.error);
-      return;
-    }
-    toast.success("Vaga aprovada e liberada para recrutamento");
-    router.refresh();
+      if (result.error) {
+        toast.error(result.error, { id: toastId });
+        router.refresh();
+        return;
+      }
+      const mensagem =
+        acao === "rh" ? "Vaga aprovada e liberada para recrutamento" : "Vaga aprovada";
+      toast.success(mensagem, { id: toastId });
+      router.refresh();
+    });
   }
 
   function assumir() {
@@ -203,28 +211,31 @@ export function VagaRowActions({
     setMotivoAcao(acao);
   }
 
-  async function confirmarMotivo() {
+  function confirmarMotivo() {
     const motivo = motivoTexto.trim();
     if (!motivo) return;
 
-    setEnviando(true);
-    const result =
-      motivoAcao === "cancelar"
-        ? await cancelarVaga(vagaId, motivo)
-        : motivoAcao === "rejeitar_gerente"
-          ? await rejeitarVagaGerente(vagaId, motivo)
-          : motivoAcao === "rejeitar_rh"
-            ? await rejeitarVagaRH(vagaId, motivo)
-            : await rejeitarVaga(vagaId, motivo);
-    setEnviando(false);
-
-    if (result.error) {
-      toast.error(result.error);
-      return;
-    }
-    toast.success(motivoAcao === "cancelar" ? "Vaga cancelada" : "Vaga rejeitada");
+    const acao = motivoAcao;
     setMotivoAcao(null);
-    router.refresh();
+    const toastId = toast.loading(acao === "cancelar" ? "Cancelando vaga..." : "Rejeitando vaga...");
+    startTransition(async () => {
+      const result =
+        acao === "cancelar"
+          ? await cancelarVaga(vagaId, motivo)
+          : acao === "rejeitar_gerente"
+            ? await rejeitarVagaGerente(vagaId, motivo)
+            : acao === "rejeitar_rh"
+              ? await rejeitarVagaRH(vagaId, motivo)
+              : await rejeitarVaga(vagaId, motivo);
+
+      if (result.error) {
+        toast.error(result.error, { id: toastId });
+        router.refresh();
+        return;
+      }
+      toast.success(acao === "cancelar" ? "Vaga cancelada" : "Vaga rejeitada", { id: toastId });
+      router.refresh();
+    });
   }
 
   const fecharDialog = (
@@ -267,7 +278,7 @@ export function VagaRowActions({
             Voltar
           </Button>
           <Button
-            disabled={!candidatoAprovado.trim() || !dataAdmissao || enviando}
+            disabled={!candidatoAprovado.trim() || !dataAdmissao}
             onClick={confirmarFechamento}
           >
             Confirmar
@@ -275,6 +286,33 @@ export function VagaRowActions({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+
+  const aprovarDialogDescricao =
+    aprovarAcao === "diretoria"
+      ? "A vaga seguirá para aprovação do RH."
+      : aprovarAcao === "rh"
+        ? "A vaga será liberada para recrutamento."
+        : "A vaga seguirá para a próxima etapa de aprovação.";
+
+  const aprovarDialog = (
+    <AlertDialog
+      open={aprovarAcao !== null}
+      onOpenChange={(open) => {
+        if (!open) setAprovarAcao(null);
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Aprovar vaga?</AlertDialogTitle>
+          <AlertDialogDescription>{aprovarDialogDescricao}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <Button onClick={confirmarAprovacao}>Confirmar aprovação</Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 
   const motivoDialog = (
@@ -305,11 +343,7 @@ export function VagaRowActions({
           <Button variant="outline" onClick={() => setMotivoAcao(null)}>
             Voltar
           </Button>
-          <Button
-            variant="destructive"
-            disabled={!motivoTexto.trim() || enviando}
-            onClick={confirmarMotivo}
-          >
+          <Button variant="destructive" disabled={!motivoTexto.trim()} onClick={confirmarMotivo}>
             Confirmar
           </Button>
         </DialogFooter>
@@ -337,7 +371,7 @@ export function VagaRowActions({
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
             size="sm"
-            onClick={aprovarComoGerente}
+            onClick={() => setAprovarAcao("gerente")}
             className="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-700"
           >
             <CheckCircle2 className="size-3.5" />
@@ -353,6 +387,7 @@ export function VagaRowActions({
           </Button>
         </div>
         {motivoDialog}
+        {aprovarDialog}
       </>
     );
   }
@@ -367,7 +402,7 @@ export function VagaRowActions({
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
             size="sm"
-            onClick={aprovar}
+            onClick={() => setAprovarAcao("diretoria")}
             className="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-700"
           >
             <CheckCircle2 className="size-3.5" />
@@ -379,6 +414,7 @@ export function VagaRowActions({
           </Button>
         </div>
         {motivoDialog}
+        {aprovarDialog}
       </>
     );
   }
@@ -393,7 +429,7 @@ export function VagaRowActions({
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
             size="sm"
-            onClick={aprovarComoRH}
+            onClick={() => setAprovarAcao("rh")}
             className="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-700"
           >
             <CheckCircle2 className="size-3.5" />
@@ -405,6 +441,7 @@ export function VagaRowActions({
           </Button>
         </div>
         {motivoDialog}
+        {aprovarDialog}
       </>
     );
   }

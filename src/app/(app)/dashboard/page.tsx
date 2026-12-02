@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { AlertTriangle, Briefcase, Clock, Hourglass, PauseCircle } from "lucide-react";
 import { getDashboardData } from "@/lib/data/dashboard";
 import { getCurrentProfile } from "@/lib/data/profile";
@@ -23,29 +24,44 @@ function formatarData(data: string | null) {
 
 export default async function DashboardPage() {
   const profile = await getCurrentProfile();
-  const isAdmin = profile?.papel === "admin" || profile?.papel === "diretoria";
+  if (!profile) redirect("/login");
+  const isAdmin = profile.papel === "admin" || profile.papel === "diretoria";
+  const isGestor = profile.papel === "gestor";
+  const isGerente = profile.papel === "gerente";
 
   return (
     <div className="flex flex-col gap-6">
       <DashboardRealtimeRefresh />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold">Painel de Gestão</h1>
+          <h1 className="text-xl font-semibold">
+            {isGestor ? "Minhas vagas" : isGerente ? "Painel da minha unidade" : "Painel de Gestão"}
+          </h1>
           <p className="text-sm text-muted-foreground">
-            Visão consolidada de todas as unidades do Grupo +B.
+            {isGestor
+              ? "Visão consolidada das vagas que você solicitou."
+              : isGerente
+                ? "Visão consolidada das vagas da(s) unidade(s) sob sua gestão."
+                : "Visão consolidada de todas as unidades do Grupo +B."}
           </p>
         </div>
         <ExportarVagas filtro={{}} />
       </div>
 
       <Suspense fallback={<DashboardConteudoSkeleton />}>
-        <DashboardConteudo isAdmin={isAdmin} />
+        <DashboardConteudo isAdmin={isAdmin} isGestor={isGestor} />
       </Suspense>
     </div>
   );
 }
 
-async function DashboardConteudo({ isAdmin }: { isAdmin: boolean }) {
+async function DashboardConteudo({
+  isAdmin,
+  isGestor,
+}: {
+  isAdmin: boolean;
+  isGestor: boolean;
+}) {
   const dados = await getDashboardData();
 
   const kpis = [
@@ -115,14 +131,16 @@ async function DashboardConteudo({ isAdmin }: { isAdmin: boolean }) {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-medium">Vagas por responsável</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <VagasPorResponsavelChart data={dados.porResponsavel} />
-          </CardContent>
-        </Card>
+        {!isGestor && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm font-medium">Vagas por responsável</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <VagasPorResponsavelChart data={dados.porResponsavel} />
+            </CardContent>
+          </Card>
+        )}
 
         <Card>
           <CardHeader>

@@ -20,9 +20,15 @@ export default async function DesempenhoPage({
   const params = await searchParams;
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login");
-  if (profile.papel === "gestor" || profile.papel === "diretoria") redirect("/vagas");
+  if (
+    profile.papel === "gestor" ||
+    profile.papel === "diretoria" ||
+    profile.papel === "gerente"
+  ) {
+    redirect("/vagas");
+  }
 
-  const isAdmin = profile.papel === "admin";
+  const isAdmin = profile.papel === "admin" || profile.papel === "coordenador_rh";
   const isRecrutador = !isAdmin;
 
   const recrutadores = isAdmin ? await getRecrutadores() : [];

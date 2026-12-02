@@ -38,8 +38,6 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/dashboard",
     label: "Painel de Gestão",
     icon: LayoutDashboard,
-    hideFromGestor: true,
-    hideFromGerente: true,
   },
   {
     href: "/desempenho",
@@ -47,6 +45,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: TrendingUp,
     hideFromGestor: true,
     hideFromGerente: true,
+    hideFromDiretoria: true,
   },
   { href: "/vagas", label: "Vagas", icon: Briefcase },
   {
@@ -66,6 +65,7 @@ export const NAV_ITEMS: NavItem[] = [
     hideFromGestor: true,
     hideFromGerente: true,
     hideFromCoordenadorRH: true,
+    hideFromDiretoria: true,
   },
   {
     href: "/configuracoes",
@@ -75,6 +75,7 @@ export const NAV_ITEMS: NavItem[] = [
     hideFromGestor: true,
     hideFromGerente: true,
     hideFromCoordenadorRH: true,
+    hideFromDiretoria: true,
   },
 ];
 

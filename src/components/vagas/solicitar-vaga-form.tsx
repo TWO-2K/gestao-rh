@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -42,7 +42,7 @@ export function SolicitarVagaForm({
   onSuccess?: () => void;
 }) {
   const router = useRouter();
-  const [submitting, setSubmitting] = useState(false);
+  const [, startTransition] = useTransition();
   const mostrarSeletorUnidade = !vagaId && (unidadesDisponiveis?.length ?? 0) > 1;
 
   const {
@@ -75,26 +75,33 @@ export function SolicitarVagaForm({
     }
   }
 
-  async function onSubmit(values: SolicitarVagaValues) {
+  function onSubmit(values: SolicitarVagaValues) {
     if (mostrarSeletorUnidade && !values.unidade_id) {
       toast.error("Selecione a unidade");
       return;
     }
-    setSubmitting(true);
-    const result = vagaId
-      ? await atualizarMinhaSolicitacao(vagaId, values)
-      : await solicitarVaga(values);
-    setSubmitting(false);
 
-    if (result.error) {
-      toast.error(result.error);
-      return;
-    }
-
-    toast.success(vagaId ? "Solicitação atualizada" : "Solicitação enviada ao RH");
-    if (!vagaId) reset({ unidade_id: "", cargo_id: "", setor_id: "", motivo: "substituicao" });
-    router.refresh();
     onSuccess?.();
+    if (!vagaId) reset({ unidade_id: "", cargo_id: "", setor_id: "", motivo: "substituicao" });
+
+    const toastId = toast.loading(vagaId ? "Salvando alterações..." : "Enviando solicitação...");
+    startTransition(async () => {
+      const result = vagaId
+        ? await atualizarMinhaSolicitacao(vagaId, values)
+        : await solicitarVaga(values);
+
+      if (result.error) {
+        toast.error(result.error, { id: toastId });
+        router.refresh();
+        return;
+      }
+
+      toast.success(
+        vagaId ? "Solicitação atualizada" : "Solicitação enviada para aprovação do gerente",
+        { id: toastId },
+      );
+      router.refresh();
+    });
   }
 
   return (
@@ -264,9 +271,7 @@ export function SolicitarVagaForm({
       </div>
 
       <div className="flex justify-end">
-        <Button type="submit" disabled={submitting}>
-          {submitting ? "Salvando..." : vagaId ? "Salvar alterações" : "Solicitar vaga"}
-        </Button>
+        <Button type="submit">{vagaId ? "Salvar alterações" : "Solicitar vaga"}</Button>
       </div>
     </form>
   );

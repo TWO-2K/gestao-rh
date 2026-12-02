@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getVagasParaExportar, type VagasFiltro } from "@/lib/data/vagas";
@@ -210,41 +211,43 @@ export async function solicitarVaga(values: SolicitarVagaValues) {
   }
 
   if (novaVaga) {
-    const cargoNome = novaVaga.cargos?.nome ?? "vaga";
-    const motivoLabel =
-      data.motivo === "aumento_de_quadro" ? "aumento de quadro" : "substituição";
-    const titulo = "Nova solicitação aguardando sua aprovação";
-    const mensagem = `Solicitação de ${motivoLabel} para ${cargoNome} (nº ${novaVaga.numero}) aguarda aprovação do gerente da unidade.`;
+    after(async () => {
+      const cargoNome = novaVaga.cargos?.nome ?? "vaga";
+      const motivoLabel =
+        data.motivo === "aumento_de_quadro" ? "aumento de quadro" : "substituição";
+      const titulo = "Nova solicitação aguardando sua aprovação";
+      const mensagem = `Solicitação de ${motivoLabel} para ${cargoNome} (nº ${novaVaga.numero}) aguarda aprovação do gerente da unidade.`;
 
-    // RLS de profiles só permite ler o próprio perfil ou ser admin; o gestor
-    // que solicita a vaga não tem acesso aos perfis dos gerentes via o
-    // client comum, por isso usa o client admin só para esta busca (mesmo
-    // padrão de notificarGestorVagaFechada).
-    const admin = createAdminClient();
-    const { data: gerentes } = await admin
-      .from("profile_unidades")
-      .select("profiles(id, papel)")
-      .eq("unidade_id", unidadeId);
+      // RLS de profiles só permite ler o próprio perfil ou ser admin; o gestor
+      // que solicita a vaga não tem acesso aos perfis dos gerentes via o
+      // client comum, por isso usa o client admin só para esta busca (mesmo
+      // padrão de notificarGestorVagaFechada).
+      const admin = createAdminClient();
+      const { data: gerentes } = await admin
+        .from("profile_unidades")
+        .select("profiles(id, papel)")
+        .eq("unidade_id", unidadeId);
 
-    const gerenteIds = (gerentes ?? [])
-      .map((g) => g.profiles)
-      .filter((p) => !!p && p.papel === "gerente")
-      .map((p) => p!.id);
+      const gerenteIds = (gerentes ?? [])
+        .map((g) => g.profiles)
+        .filter((p) => !!p && p.papel === "gerente")
+        .map((p) => p!.id);
 
-    for (const gerenteId of gerenteIds) {
-      await notificarComLog("notificar gerente de vaga pendente", () =>
-        supabase.rpc("fn_criar_notificacao", {
-          p_destinatario_id: gerenteId,
-          p_tipo: "vaga_pendente_gerente",
-          p_titulo: titulo,
-          p_mensagem: mensagem,
-          p_vaga_id: novaVaga.id,
-        })
-      );
-      await notificarComLog("enviar push de vaga pendente ao gerente", () =>
-        enviarPush(gerenteId, { titulo, mensagem, url: "/vagas" })
-      );
-    }
+      for (const gerenteId of gerenteIds) {
+        await notificarComLog("notificar gerente de vaga pendente", () =>
+          supabase.rpc("fn_criar_notificacao", {
+            p_destinatario_id: gerenteId,
+            p_tipo: "vaga_pendente_gerente",
+            p_titulo: titulo,
+            p_mensagem: mensagem,
+            p_vaga_id: novaVaga.id,
+          })
+        );
+        await notificarComLog("enviar push de vaga pendente ao gerente", () =>
+          enviarPush(gerenteId, { titulo, mensagem, url: "/vagas" })
+        );
+      }
+    });
   }
 
   revalidatePath("/vagas");
@@ -508,21 +511,23 @@ export async function aprovarVaga(id: string) {
     return { error: error.message };
   }
 
-  const cargoNome = vaga.cargos?.nome ?? "vaga";
-  const titulo = "Nova solicitação aguardando validação do RH";
-  const mensagem = `Solicitação de ${cargoNome} (nº ${vaga.numero}) foi aprovada pela diretoria e aguarda validação do RH para entrar em recrutamento.`;
-  await notificarComLog("notificar coordenador_rh de vaga pendente de validação", () =>
-    supabase.rpc("fn_notificar_por_papel", {
-      p_papel: "coordenador_rh",
-      p_tipo: "vaga_pendente_rh",
-      p_titulo: titulo,
-      p_mensagem: mensagem,
-      p_vaga_id: id,
-    })
-  );
-  await notificarComLog("enviar push de vaga pendente de validação do RH", () =>
-    enviarPushPorPapel(["coordenador_rh"], { titulo, mensagem, url: "/vagas" })
-  );
+  after(async () => {
+    const cargoNome = vaga.cargos?.nome ?? "vaga";
+    const titulo = "Nova solicitação aguardando validação do RH";
+    const mensagem = `Solicitação de ${cargoNome} (nº ${vaga.numero}) foi aprovada pela diretoria e aguarda validação do RH para entrar em recrutamento.`;
+    await notificarComLog("notificar coordenador_rh de vaga pendente de validação", () =>
+      supabase.rpc("fn_notificar_por_papel", {
+        p_papel: "coordenador_rh",
+        p_tipo: "vaga_pendente_rh",
+        p_titulo: titulo,
+        p_mensagem: mensagem,
+        p_vaga_id: id,
+      })
+    );
+    await notificarComLog("enviar push de vaga pendente de validação do RH", () =>
+      enviarPushPorPapel(["coordenador_rh"], { titulo, mensagem, url: "/vagas" })
+    );
+  });
 
   revalidatePath("/vagas");
   revalidatePath("/dashboard");
@@ -556,52 +561,54 @@ export async function aprovarVagaGerente(id: string) {
     return { error: error.message };
   }
 
-  const cargoNome = vaga.cargos?.nome ?? "vaga";
+  after(async () => {
+    const cargoNome = vaga.cargos?.nome ?? "vaga";
 
-  if (vaiParaDiretoria) {
-    const titulo = "Nova solicitação aguardando aprovação";
-    const mensagem = `Solicitação de aumento de quadro para ${cargoNome} (nº ${vaga.numero}) foi aprovada pelo gerente e aguarda aprovação da diretoria.`;
-    await notificarComLog("notificar admin de vaga pendente de aprovação", () =>
-      supabase.rpc("fn_notificar_por_papel", {
-        p_papel: "admin",
-        p_tipo: "vaga_pendente_aprovacao",
-        p_titulo: titulo,
-        p_mensagem: mensagem,
-        p_vaga_id: id,
-      })
-    );
-    await notificarComLog("notificar diretoria de vaga pendente de aprovação", () =>
-      supabase.rpc("fn_notificar_por_papel", {
-        p_papel: "diretoria",
-        p_tipo: "vaga_pendente_aprovacao",
-        p_titulo: titulo,
-        p_mensagem: mensagem,
-        p_vaga_id: id,
-      })
-    );
-    await notificarComLog("enviar push de vaga pendente de aprovação", () =>
-      enviarPushPorPapel(["admin", "diretoria"], {
-        titulo,
-        mensagem,
-        url: "/vagas",
-      })
-    );
-  } else {
-    const titulo = "Nova solicitação aguardando validação do RH";
-    const mensagem = `Solicitação de ${cargoNome} (nº ${vaga.numero}) foi aprovada pelo gerente da unidade e aguarda validação do RH para entrar em recrutamento.`;
-    await notificarComLog("notificar coordenador_rh de vaga pendente de validação", () =>
-      supabase.rpc("fn_notificar_por_papel", {
-        p_papel: "coordenador_rh",
-        p_tipo: "vaga_pendente_rh",
-        p_titulo: titulo,
-        p_mensagem: mensagem,
-        p_vaga_id: id,
-      })
-    );
-    await notificarComLog("enviar push de vaga pendente de validação do RH", () =>
-      enviarPushPorPapel(["coordenador_rh"], { titulo, mensagem, url: "/vagas" })
-    );
-  }
+    if (vaiParaDiretoria) {
+      const titulo = "Nova solicitação aguardando aprovação";
+      const mensagem = `Solicitação de aumento de quadro para ${cargoNome} (nº ${vaga.numero}) foi aprovada pelo gerente e aguarda aprovação da diretoria.`;
+      await notificarComLog("notificar admin de vaga pendente de aprovação", () =>
+        supabase.rpc("fn_notificar_por_papel", {
+          p_papel: "admin",
+          p_tipo: "vaga_pendente_aprovacao",
+          p_titulo: titulo,
+          p_mensagem: mensagem,
+          p_vaga_id: id,
+        })
+      );
+      await notificarComLog("notificar diretoria de vaga pendente de aprovação", () =>
+        supabase.rpc("fn_notificar_por_papel", {
+          p_papel: "diretoria",
+          p_tipo: "vaga_pendente_aprovacao",
+          p_titulo: titulo,
+          p_mensagem: mensagem,
+          p_vaga_id: id,
+        })
+      );
+      await notificarComLog("enviar push de vaga pendente de aprovação", () =>
+        enviarPushPorPapel(["admin", "diretoria"], {
+          titulo,
+          mensagem,
+          url: "/vagas",
+        })
+      );
+    } else {
+      const titulo = "Nova solicitação aguardando validação do RH";
+      const mensagem = `Solicitação de ${cargoNome} (nº ${vaga.numero}) foi aprovada pelo gerente da unidade e aguarda validação do RH para entrar em recrutamento.`;
+      await notificarComLog("notificar coordenador_rh de vaga pendente de validação", () =>
+        supabase.rpc("fn_notificar_por_papel", {
+          p_papel: "coordenador_rh",
+          p_tipo: "vaga_pendente_rh",
+          p_titulo: titulo,
+          p_mensagem: mensagem,
+          p_vaga_id: id,
+        })
+      );
+      await notificarComLog("enviar push de vaga pendente de validação do RH", () =>
+        enviarPushPorPapel(["coordenador_rh"], { titulo, mensagem, url: "/vagas" })
+      );
+    }
+  });
 
   revalidatePath("/vagas");
   revalidatePath("/dashboard");
@@ -642,30 +649,33 @@ export async function rejeitarVagaGerente(id: string, motivo: string) {
   }
 
   if (vaga?.gestor_id) {
-    const admin = createAdminClient();
-    const { data: gestorProfile } = await admin
-      .from("profiles")
-      .select("id")
-      .eq("funcionario_id", vaga.gestor_id)
-      .maybeSingle();
+    const gestorId = vaga.gestor_id;
+    after(async () => {
+      const admin = createAdminClient();
+      const { data: gestorProfile } = await admin
+        .from("profiles")
+        .select("id")
+        .eq("funcionario_id", gestorId)
+        .maybeSingle();
 
-    if (gestorProfile) {
-      const cargoNome = vaga.cargos?.nome ?? "vaga";
-      const titulo = "Solicitação de vaga rejeitada pelo gerente";
-      const mensagem = `A solicitação de ${cargoNome} (nº ${vaga.numero}) foi rejeitada pelo gerente da unidade: ${motivoTratado}.`;
-      await notificarComLog("notificar gestor de vaga rejeitada pelo gerente", () =>
-        supabase.rpc("fn_criar_notificacao", {
-          p_destinatario_id: gestorProfile.id,
-          p_tipo: "vaga_rejeitada_gerente",
-          p_titulo: titulo,
-          p_mensagem: mensagem,
-          p_vaga_id: id,
-        })
-      );
-      await notificarComLog("enviar push de vaga rejeitada pelo gerente", () =>
-        enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
-      );
-    }
+      if (gestorProfile) {
+        const cargoNome = vaga.cargos?.nome ?? "vaga";
+        const titulo = "Solicitação de vaga rejeitada pelo gerente";
+        const mensagem = `A solicitação de ${cargoNome} (nº ${vaga.numero}) foi rejeitada pelo gerente da unidade: ${motivoTratado}.`;
+        await notificarComLog("notificar gestor de vaga rejeitada pelo gerente", () =>
+          supabase.rpc("fn_criar_notificacao", {
+            p_destinatario_id: gestorProfile.id,
+            p_tipo: "vaga_rejeitada_gerente",
+            p_titulo: titulo,
+            p_mensagem: mensagem,
+            p_vaga_id: id,
+          })
+        );
+        await notificarComLog("enviar push de vaga rejeitada pelo gerente", () =>
+          enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
+        );
+      }
+    });
   }
 
   revalidatePath("/vagas");
@@ -707,29 +717,32 @@ export async function rejeitarVaga(id: string, motivo: string) {
   }
 
   if (vaga?.gestor_id) {
-    const { data: gestorProfile } = await supabase
-      .from("profiles")
-      .select("id")
-      .eq("funcionario_id", vaga.gestor_id)
-      .maybeSingle();
+    const gestorId = vaga.gestor_id;
+    after(async () => {
+      const { data: gestorProfile } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("funcionario_id", gestorId)
+        .maybeSingle();
 
-    if (gestorProfile) {
-      const cargoNome = vaga.cargos?.nome ?? "vaga";
-      const titulo = "Solicitação de vaga rejeitada";
-      const mensagem = `A solicitação de ${cargoNome} (nº ${vaga.numero}) foi rejeitada pela diretoria: ${motivoTratado}.`;
-      await notificarComLog("notificar gestor de vaga rejeitada", () =>
-        supabase.rpc("fn_criar_notificacao", {
-          p_destinatario_id: gestorProfile.id,
-          p_tipo: "vaga_rejeitada",
-          p_titulo: titulo,
-          p_mensagem: mensagem,
-          p_vaga_id: id,
-        })
-      );
-      await notificarComLog("enviar push de vaga rejeitada", () =>
-        enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
-      );
-    }
+      if (gestorProfile) {
+        const cargoNome = vaga.cargos?.nome ?? "vaga";
+        const titulo = "Solicitação de vaga rejeitada";
+        const mensagem = `A solicitação de ${cargoNome} (nº ${vaga.numero}) foi rejeitada pela diretoria: ${motivoTratado}.`;
+        await notificarComLog("notificar gestor de vaga rejeitada", () =>
+          supabase.rpc("fn_criar_notificacao", {
+            p_destinatario_id: gestorProfile.id,
+            p_tipo: "vaga_rejeitada",
+            p_titulo: titulo,
+            p_mensagem: mensagem,
+            p_vaga_id: id,
+          })
+        );
+        await notificarComLog("enviar push de vaga rejeitada", () =>
+          enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
+        );
+      }
+    });
   }
 
   revalidatePath("/vagas");
@@ -763,30 +776,33 @@ export async function aprovarVagaRH(id: string) {
   }
 
   if (vaga?.gestor_id) {
-    const admin = createAdminClient();
-    const { data: gestorProfile } = await admin
-      .from("profiles")
-      .select("id")
-      .eq("funcionario_id", vaga.gestor_id)
-      .maybeSingle();
+    const gestorId = vaga.gestor_id;
+    after(async () => {
+      const admin = createAdminClient();
+      const { data: gestorProfile } = await admin
+        .from("profiles")
+        .select("id")
+        .eq("funcionario_id", gestorId)
+        .maybeSingle();
 
-    if (gestorProfile) {
-      const cargoNome = vaga.cargos?.nome ?? "vaga";
-      const titulo = "Solicitação de vaga aprovada pelo RH";
-      const mensagem = `A solicitação de ${cargoNome} (nº ${vaga.numero}) foi validada pelo RH e entrou em recrutamento.`;
-      await notificarComLog("notificar gestor de vaga aprovada pelo RH", () =>
-        supabase.rpc("fn_criar_notificacao", {
-          p_destinatario_id: gestorProfile.id,
-          p_tipo: "vaga_aprovada_rh",
-          p_titulo: titulo,
-          p_mensagem: mensagem,
-          p_vaga_id: id,
-        })
-      );
-      await notificarComLog("enviar push de vaga aprovada pelo RH", () =>
-        enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
-      );
-    }
+      if (gestorProfile) {
+        const cargoNome = vaga.cargos?.nome ?? "vaga";
+        const titulo = "Solicitação de vaga aprovada pelo RH";
+        const mensagem = `A solicitação de ${cargoNome} (nº ${vaga.numero}) foi validada pelo RH e entrou em recrutamento.`;
+        await notificarComLog("notificar gestor de vaga aprovada pelo RH", () =>
+          supabase.rpc("fn_criar_notificacao", {
+            p_destinatario_id: gestorProfile.id,
+            p_tipo: "vaga_aprovada_rh",
+            p_titulo: titulo,
+            p_mensagem: mensagem,
+            p_vaga_id: id,
+          })
+        );
+        await notificarComLog("enviar push de vaga aprovada pelo RH", () =>
+          enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
+        );
+      }
+    });
   }
 
   revalidatePath("/vagas");
@@ -828,30 +844,33 @@ export async function rejeitarVagaRH(id: string, motivo: string) {
   }
 
   if (vaga?.gestor_id) {
-    const admin = createAdminClient();
-    const { data: gestorProfile } = await admin
-      .from("profiles")
-      .select("id")
-      .eq("funcionario_id", vaga.gestor_id)
-      .maybeSingle();
+    const gestorId = vaga.gestor_id;
+    after(async () => {
+      const admin = createAdminClient();
+      const { data: gestorProfile } = await admin
+        .from("profiles")
+        .select("id")
+        .eq("funcionario_id", gestorId)
+        .maybeSingle();
 
-    if (gestorProfile) {
-      const cargoNome = vaga.cargos?.nome ?? "vaga";
-      const titulo = "Solicitação de vaga rejeitada pelo RH";
-      const mensagem = `A solicitação de ${cargoNome} (nº ${vaga.numero}) foi rejeitada pelo RH: ${motivoTratado}.`;
-      await notificarComLog("notificar gestor de vaga rejeitada pelo RH", () =>
-        supabase.rpc("fn_criar_notificacao", {
-          p_destinatario_id: gestorProfile.id,
-          p_tipo: "vaga_rejeitada_rh",
-          p_titulo: titulo,
-          p_mensagem: mensagem,
-          p_vaga_id: id,
-        })
-      );
-      await notificarComLog("enviar push de vaga rejeitada pelo RH", () =>
-        enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
-      );
-    }
+      if (gestorProfile) {
+        const cargoNome = vaga.cargos?.nome ?? "vaga";
+        const titulo = "Solicitação de vaga rejeitada pelo RH";
+        const mensagem = `A solicitação de ${cargoNome} (nº ${vaga.numero}) foi rejeitada pelo RH: ${motivoTratado}.`;
+        await notificarComLog("notificar gestor de vaga rejeitada pelo RH", () =>
+          supabase.rpc("fn_criar_notificacao", {
+            p_destinatario_id: gestorProfile.id,
+            p_tipo: "vaga_rejeitada_rh",
+            p_titulo: titulo,
+            p_mensagem: mensagem,
+            p_vaga_id: id,
+          })
+        );
+        await notificarComLog("enviar push de vaga rejeitada pelo RH", () =>
+          enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
+        );
+      }
+    });
   }
 
   revalidatePath("/vagas");

@@ -128,7 +128,7 @@ export default async function VagasPage({
           ) : (
             <>
               <ExportarVagas filtro={filtro} />
-              {!isDiretoria && !isCoordenadorRH && (
+              {!isDiretoria && !isCoordenadorRH && !isGerente && (
                 <>
                   <Button
                     variant="outline"

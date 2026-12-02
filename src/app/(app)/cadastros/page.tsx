@@ -52,7 +52,13 @@ export default async function CadastrosPage({
 }) {
   const params = await searchParams;
   const profile = await getCurrentProfile();
-  if (!profile || profile.papel === "gestor" || profile.papel === "diretoria") {
+  if (
+    !profile ||
+    profile.papel === "gestor" ||
+    profile.papel === "diretoria" ||
+    profile.papel === "gerente" ||
+    profile.papel === "coordenador_rh"
+  ) {
     redirect("/vagas");
   }
   const podeEditar = profile.papel === "admin" || profile.papel === "recrutador";

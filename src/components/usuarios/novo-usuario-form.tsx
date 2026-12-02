@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { criarUsuario } from "@/lib/actions/usuarios";
+import type { Usuario } from "@/components/usuarios/usuarios-lista";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,51 +38,71 @@ export function NovoUsuarioForm({
   unidades,
   funcionarios,
   papelAtor,
+  onAdicionarOtimista,
 }: {
   unidades: Opcao[];
   funcionarios: FuncionarioOpcao[];
   papelAtor: PapelUsuario;
+  onAdicionarOtimista?: (usuario: Usuario) => void;
 }) {
   const router = useRouter();
+  const [isPending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [funcionarioId, setFuncionarioId] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [papel, setPapel] = useState<PapelUsuario>("recrutador");
   const [unidadeIds, setUnidadeIds] = useState<string[]>([]);
-  const [submitting, setSubmitting] = useState(false);
 
   function toggleUnidade(id: string) {
     setUnidadeIds((prev) => (prev.includes(id) ? prev.filter((u) => u !== id) : [...prev, id]));
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!funcionarioId) {
       toast.error("Selecione o funcionário a promover");
       return;
     }
-    setSubmitting(true);
-    const result = await criarUsuario({
-      funcionarioId,
-      email,
-      senha,
-      papel,
-      unidadeIds: papel === "gerente" || papel === "gestor" ? unidadeIds : [],
-    });
-    setSubmitting(false);
-    if (result.error) {
-      toast.error(result.error);
-      return;
-    }
-    toast.success("Usuário criado");
+    const funcionario = funcionarios.find((f) => f.id === funcionarioId);
+    const unidadesSelecionadas =
+      papel === "gerente" || papel === "gestor"
+        ? unidades.filter((u) => unidadeIds.includes(u.id))
+        : [];
+
+    const dadosEnvio = { funcionarioId, email, senha, papel };
+
+    setOpen(false);
     setFuncionarioId("");
     setEmail("");
     setSenha("");
     setPapel("recrutador");
     setUnidadeIds([]);
-    setOpen(false);
-    router.refresh();
+
+    startTransition(async () => {
+      onAdicionarOtimista?.({
+        id: `otimista-${dadosEnvio.funcionarioId}`,
+        papel: dadosEnvio.papel,
+        funcionario_id: dadosEnvio.funcionarioId,
+        nome: funcionario?.nome ?? "",
+        email: dadosEnvio.email,
+        bloqueado: false,
+        unidades: unidadesSelecionadas,
+      });
+      const result = await criarUsuario({
+        funcionarioId: dadosEnvio.funcionarioId,
+        email: dadosEnvio.email,
+        senha: dadosEnvio.senha,
+        papel: dadosEnvio.papel,
+        unidadeIds: unidadesSelecionadas.map((u) => u.id),
+      });
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success("Usuário criado");
+      router.refresh();
+    });
   }
 
   return (
@@ -195,8 +216,8 @@ export function NovoUsuarioForm({
           )}
 
           <DialogFooter>
-            <Button type="submit" disabled={submitting}>
-              {submitting ? "Criando..." : "Criar usuário"}
+            <Button type="submit" disabled={isPending}>
+              {isPending ? "Criando..." : "Criar usuário"}
             </Button>
           </DialogFooter>
         </form>

@@ -8,11 +8,28 @@ const pushMock = vi.hoisted(() => ({
   enviarPushPorPapel: vi.fn().mockResolvedValue(undefined),
 }));
 const cacheMock = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
+const serverFnsMock = vi.hoisted(() => {
+  const pending: Promise<unknown>[] = [];
+  return {
+    after: vi.fn((cb: () => unknown) => {
+      pending.push(Promise.resolve().then(cb));
+    }),
+    __pending: pending,
+  };
+});
 
 vi.mock("@/lib/supabase/server", () => serverMock);
 vi.mock("@/lib/supabase/admin", () => adminMock);
 vi.mock("@/lib/push", () => pushMock);
 vi.mock("next/cache", () => cacheMock);
+vi.mock("next/server", () => serverFnsMock);
+
+// `after()` (next/server) adia o callback para depois da resposta; nos testes,
+// aguardamos explicitamente essas promessas para poder checar as notificações.
+async function flushAfter() {
+  await Promise.all(serverFnsMock.__pending);
+  serverFnsMock.__pending.length = 0;
+}
 
 import {
   solicitarVaga,
@@ -106,6 +123,7 @@ describe("solicitarVaga", () => {
     mock.queueResult({ data: [{ profiles: { id: "gerente-1", papel: "gerente" } }] }); // profile_unidades (gerentes)
 
     const result = await solicitarVaga(valoresSolicitacao("aumento_de_quadro"));
+    await flushAfter();
 
     expect(result.error).toBeNull();
     expect(mock.inserts[0].payload).toMatchObject({ situacao: "pendente_gerente" });
@@ -126,6 +144,7 @@ describe("solicitarVaga", () => {
     mock.queueResult({ data: [{ profiles: { id: "gerente-1", papel: "gerente" } }] });
 
     const result = await solicitarVaga(valoresSolicitacao("substituicao"));
+    await flushAfter();
 
     expect(result.error).toBeNull();
     expect(mock.inserts[0].payload).toMatchObject({ situacao: "pendente_gerente" });
@@ -248,6 +267,7 @@ describe("aprovarVagaGerente", () => {
     mock.queueResult({ error: null }); // update
 
     const result = await aprovarVagaGerente("vaga-1");
+    await flushAfter();
 
     expect(result.error).toBeNull();
     expect(mock.updates[0].payload).toMatchObject({ situacao: "aguardando_rh" });
@@ -268,6 +288,7 @@ describe("aprovarVagaGerente", () => {
     mock.queueResult({ error: null }); // update
 
     const result = await aprovarVagaGerente("vaga-2");
+    await flushAfter();
 
     expect(result.error).toBeNull();
     expect(mock.updates[0].payload).toMatchObject({ situacao: "aguardando_diretoria" });
@@ -331,6 +352,7 @@ describe("rejeitarVagaGerente", () => {
     adminClientMock.queueResult({ data: { id: "profile-gestor-9" } }); // profiles do gestor via admin
 
     const result = await rejeitarVagaGerente("vaga-1", "  vaga fora do orçamento  ");
+    await flushAfter();
 
     expect(result.error).toBeNull();
     expect(mock.updates[0].payload).toMatchObject({
@@ -389,6 +411,7 @@ describe("aprovarVagaRH", () => {
     mock.queueResult({ data: { id: "gestor-profile-1" } }); // admin: profiles do gestor
 
     const result = await aprovarVagaRH("vaga-1");
+    await flushAfter();
 
     expect(result.error).toBeNull();
     expect(mock.updates[0].payload).toMatchObject({ situacao: "em_aberto" });
@@ -416,6 +439,7 @@ describe("rejeitarVagaRH", () => {
     mock.queueResult({ data: { id: "gestor-profile-1" } }); // admin: profiles do gestor
 
     const result = await rejeitarVagaRH("vaga-1", "perfil incompleto");
+    await flushAfter();
 
     expect(result.error).toBeNull();
     expect(mock.updates[0].payload).toMatchObject({ situacao: "rejeitado" });
@@ -708,6 +732,7 @@ describe("rejeitarVaga", () => {
     mock.queueResult({ data: { id: "profile-gestor-2" } }); // profiles (mesmo client, não admin)
 
     const result = await rejeitarVaga("vaga-1", "  orçamento cancelado  ");
+    await flushAfter();
 
     expect(result.error).toBeNull();
     expect(mock.updates[0].payload).toMatchObject({
