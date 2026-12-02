@@ -4,6 +4,11 @@ import { revalidatePath, updateTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { PapelUsuario } from "@/types/database";
+import {
+  criarUsuarioFormSchema,
+  atualizarUsuarioFormSchema,
+  redefinirSenhaFormSchema,
+} from "@/lib/validators/usuario";
 
 // Estas actions usam o client de serviço (bypassa RLS), então a checagem de
 // papel precisa ficar aqui: diretoria só visualiza usuários, não cria/edita.
@@ -36,17 +41,16 @@ export async function criarUsuario(input: {
   const guard = await exigirAdmin();
   if (guard.error) return guard;
 
-  const email = input.email.trim().toLowerCase();
-  if (!input.funcionarioId) return { error: "Selecione o funcionário a promover" };
-  if (!email) return { error: "Informe o e-mail" };
-  if (input.senha.length < 6) return { error: "A senha deve ter ao menos 6 caracteres" };
+  const parsed = criarUsuarioFormSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const email = parsed.data.email.trim().toLowerCase();
 
   const admin = createAdminClient();
 
   const { data: funcionario, error: errFuncionario } = await admin
     .from("funcionarios")
     .select("id, nome, email")
-    .eq("id", input.funcionarioId)
+    .eq("id", parsed.data.funcionarioId)
     .single();
   if (errFuncionario || !funcionario) {
     if (errFuncionario) console.error("criarUsuario: falha ao buscar funcionário", errFuncionario);
@@ -56,15 +60,15 @@ export async function criarUsuario(input: {
   const { data: jaPromovido } = await admin
     .from("profiles")
     .select("id")
-    .eq("funcionario_id", input.funcionarioId)
+    .eq("funcionario_id", parsed.data.funcionarioId)
     .maybeSingle();
   if (jaPromovido) return { error: "Este funcionário já tem um usuário do sistema" };
 
   const { data, error } = await admin.auth.admin.createUser({
     email,
-    password: input.senha,
+    password: parsed.data.senha,
     email_confirm: true,
-    user_metadata: { nome: funcionario.nome, papel: input.papel },
+    user_metadata: { nome: funcionario.nome, papel: parsed.data.papel },
   });
   if (error) {
     console.error("criarUsuario: falha ao criar usuário de autenticação", error);
@@ -73,15 +77,15 @@ export async function criarUsuario(input: {
 
   const { error: errProfile } = await admin
     .from("profiles")
-    .update({ papel: input.papel, funcionario_id: funcionario.id })
+    .update({ papel: parsed.data.papel, funcionario_id: funcionario.id })
     .eq("id", data.user.id);
   if (errProfile) {
     console.error("criarUsuario: falha ao atualizar profile", errProfile);
     return { error: errProfile.message };
   }
 
-  if (input.unidadeIds.length > 0) {
-    const rows = input.unidadeIds.map((unidade_id) => ({ profile_id: data.user.id, unidade_id }));
+  if (parsed.data.unidadeIds.length > 0) {
+    const rows = parsed.data.unidadeIds.map((unidade_id) => ({ profile_id: data.user.id, unidade_id }));
     await admin.from("profile_unidades").upsert(rows, { onConflict: "profile_id,unidade_id" });
   }
 
@@ -104,19 +108,22 @@ export async function atualizarUsuario(input: {
   const guard = await exigirAdmin();
   if (guard.error) return guard;
 
+  const parsed = atualizarUsuarioFormSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+
   const admin = createAdminClient();
   const { error } = await admin
     .from("profiles")
-    .update({ papel: input.papel })
-    .eq("id", input.id);
+    .update({ papel: parsed.data.papel })
+    .eq("id", parsed.data.id);
   if (error) {
     console.error("atualizarUsuario: falha ao atualizar profile", error);
     return { error: error.message };
   }
 
-  await admin.from("profile_unidades").delete().eq("profile_id", input.id);
-  if (input.unidadeIds.length > 0) {
-    const rows = input.unidadeIds.map((unidade_id) => ({ profile_id: input.id, unidade_id }));
+  await admin.from("profile_unidades").delete().eq("profile_id", parsed.data.id);
+  if (parsed.data.unidadeIds.length > 0) {
+    const rows = parsed.data.unidadeIds.map((unidade_id) => ({ profile_id: parsed.data.id, unidade_id }));
     const { error: errUnidades } = await admin.from("profile_unidades").insert(rows);
     if (errUnidades) {
       console.error("atualizarUsuario: falha ao vincular unidades", errUnidades);
@@ -133,10 +140,13 @@ export async function atualizarUsuario(input: {
 export async function redefinirSenhaUsuario(id: string, novaSenha: string) {
   const guard = await exigirAdmin();
   if (guard.error) return guard;
-  if (novaSenha.length < 6) return { error: "A senha deve ter ao menos 6 caracteres" };
+  const parsed = redefinirSenhaFormSchema.safeParse({ novaSenha });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   const admin = createAdminClient();
-  const { error } = await admin.auth.admin.updateUserById(id, { password: novaSenha });
+  const { error } = await admin.auth.admin.updateUserById(id, {
+    password: parsed.data.novaSenha,
+  });
   if (error) {
     console.error("redefinirSenhaUsuario: falha ao atualizar senha", error);
     return { error: error.message };

@@ -21,12 +21,17 @@ test.describe("Solicitação (motivo substituição) → recrutador assume → c
     await gestor2.page.getByRole("button", { name: "Solicitar vaga" }).click();
     const sheetSolicitar = sheetAberto(gestor2.page);
     await selecionarPorRotulo(sheetSolicitar, "Cargo", CARGO);
+    // Setor não tem sugestão automática para este cargo/unidade: escolhe a 1ª opção disponível.
+    const setorLabel = sheetSolicitar.getByText("Setor", { exact: true }).first();
+    await setorLabel.locator("xpath=..").getByRole("combobox").click();
+    await gestor2.page.getByRole("option").first().click();
     // motivo já começa em "Substituição" por padrão no formulário
+    await sheetSolicitar.getByLabel("Colaborador(a) a ser substituído(a)").fill("Funcionário QA Fluxo C");
     await sheetSolicitar
       .getByLabel("Justificativa")
       .fill("Teste E2E automatizado: cancelamento + notificação ao gestor.");
     await sheetSolicitar.getByRole("button", { name: "Solicitar vaga" }).click();
-    await expect(gestor2.page.getByText("Solicitação enviada ao RH")).toBeVisible();
+    await expect(gestor2.page.getByText("Solicitação enviada para aprovação do gerente")).toBeVisible();
     await fecharSessao(gestor2.context);
 
     const vaga = await vagaMaisRecente({ cargo_nome: CARGO });
@@ -38,6 +43,10 @@ test.describe("Solicitação (motivo substituição) → recrutador assume → c
     await cardDaVaga(gerente.page, vaga.numero)
       .getByRole("button", { name: "Aprovar" })
       .click();
+    await gerente.page
+      .locator('[data-slot="alert-dialog-content"]')
+      .getByRole("button", { name: "Confirmar aprovação" })
+      .click();
     await expect(gerente.page.getByText("Vaga aprovada")).toBeVisible();
     await fecharSessao(gerente.context);
 
@@ -46,6 +55,10 @@ test.describe("Solicitação (motivo substituição) → recrutador assume → c
     await expect(cardDaVaga(rh.page, vaga.numero)).toBeVisible();
     await cardDaVaga(rh.page, vaga.numero)
       .getByRole("button", { name: "Aprovar" })
+      .click();
+    await rh.page
+      .locator('[data-slot="alert-dialog-content"]')
+      .getByRole("button", { name: "Confirmar aprovação" })
       .click();
     await expect(rh.page.getByText("Vaga aprovada e liberada para recrutamento")).toBeVisible();
     await fecharSessao(rh.context);

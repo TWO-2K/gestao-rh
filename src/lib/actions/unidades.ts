@@ -2,13 +2,15 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { unidadeFormSchema } from "@/lib/validators/unidade";
 
 export async function criarUnidade(nome: string, codigo: string) {
-  if (!nome.trim()) return { error: "Informe o nome da unidade" };
+  const parsed = unidadeFormSchema.safeParse({ nome, codigo });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const supabase = await createClient();
   const { error } = await supabase
     .from("unidades")
-    .insert({ nome: nome.trim(), codigo: codigo.trim() || null });
+    .insert({ nome: parsed.data.nome, codigo: parsed.data.codigo.trim() || null });
   if (error) {
     console.error("criarUnidade: falha ao inserir unidade", error);
     return { error: error.message };
@@ -19,11 +21,12 @@ export async function criarUnidade(nome: string, codigo: string) {
 }
 
 export async function atualizarUnidade(id: string, nome: string, codigo: string) {
-  if (!nome.trim()) return { error: "Informe o nome da unidade" };
+  const parsed = unidadeFormSchema.safeParse({ nome, codigo });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const supabase = await createClient();
   const { error } = await supabase
     .from("unidades")
-    .update({ nome: nome.trim(), codigo: codigo.trim() || null })
+    .update({ nome: parsed.data.nome, codigo: parsed.data.codigo.trim() || null })
     .eq("id", id);
   if (error) {
     console.error("atualizarUnidade: falha ao atualizar unidade", error);

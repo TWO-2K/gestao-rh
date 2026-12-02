@@ -1,25 +1,16 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useUrlFilter } from "@/hooks/use-url-filter";
 
 export function NotificacoesFiltro() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-
-  function setLida(value: string) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value === "todas") {
-      params.delete("lida");
-    } else {
-      params.set("lida", value);
-    }
-    router.push(`${pathname}?${params.toString()}`);
-  }
+  const { searchParams, setParam } = useUrlFilter();
 
   return (
-    <Tabs value={searchParams.get("lida") ?? "todas"} onValueChange={setLida}>
+    <Tabs
+      value={searchParams.get("lida") ?? "todas"}
+      onValueChange={(v) => setParam("lida", v, { clearValues: ["todas"] })}
+    >
       <TabsList>
         <TabsTrigger value="todas">Todas</TabsTrigger>
         <TabsTrigger value="nao_lidas">Não lidas</TabsTrigger>

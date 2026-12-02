@@ -17,7 +17,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import { ModeToggle } from "@/components/mode-toggle";
+import { ModeToggle } from "@/components/theme/mode-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
 import { InstallPwaButton } from "@/components/layout/install-pwa-button";
 import { Separator } from "@/components/ui/separator";

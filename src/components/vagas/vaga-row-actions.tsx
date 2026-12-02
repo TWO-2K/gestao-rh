@@ -12,27 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -54,9 +34,9 @@ import {
   rejeitarVagaRH,
 } from "@/lib/actions/vagas";
 import type { SituacaoVaga } from "@/types/database";
-
-type MotivoAcao = "cancelar" | "rejeitar" | "rejeitar_gerente" | "rejeitar_rh";
-type AprovarAcao = "gerente" | "diretoria" | "rh";
+import { FecharVagaDialog } from "@/components/vagas/row-actions/fechar-vaga-dialog";
+import { AprovarVagaDialog, type AprovarAcao } from "@/components/vagas/row-actions/aprovar-vaga-dialog";
+import { MotivoDialog, type MotivoAcao } from "@/components/vagas/row-actions/motivo-dialog";
 
 export function VagaRowActions({
   vagaId,
@@ -239,116 +219,39 @@ export function VagaRowActions({
   }
 
   const fecharDialog = (
-    <Dialog open={fecharDialogAberto} onOpenChange={setFecharDialogAberto}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Fechar vaga</DialogTitle>
-          <DialogDescription>
-            Informe quem foi admitido para calcular o acompanhamento do período de experiência.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <Label className="text-xs text-muted-foreground">Candidato(a) aprovado(a)</Label>
-            <Input
-              autoFocus
-              value={candidatoAprovado}
-              onChange={(e) => setCandidatoAprovado(e.target.value)}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label className="text-xs text-muted-foreground">Data de fechamento</Label>
-            <Input
-              type="date"
-              value={dataFechamento}
-              onChange={(e) => setDataFechamento(e.target.value)}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label className="text-xs text-muted-foreground">Data de admissão</Label>
-            <Input
-              type="date"
-              value={dataAdmissao}
-              onChange={(e) => setDataAdmissao(e.target.value)}
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setFecharDialogAberto(false)}>
-            Voltar
-          </Button>
-          <Button
-            disabled={!candidatoAprovado.trim() || !dataAdmissao}
-            onClick={confirmarFechamento}
-          >
-            Confirmar
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <FecharVagaDialog
+      open={fecharDialogAberto}
+      onOpenChange={setFecharDialogAberto}
+      candidatoAprovado={candidatoAprovado}
+      onCandidatoAprovadoChange={setCandidatoAprovado}
+      dataFechamento={dataFechamento}
+      onDataFechamentoChange={setDataFechamento}
+      dataAdmissao={dataAdmissao}
+      onDataAdmissaoChange={setDataAdmissao}
+      onConfirm={confirmarFechamento}
+    />
   );
 
-  const aprovarDialogDescricao =
-    aprovarAcao === "diretoria"
-      ? "A vaga seguirá para aprovação do RH."
-      : aprovarAcao === "rh"
-        ? "A vaga será liberada para recrutamento."
-        : "A vaga seguirá para a próxima etapa de aprovação.";
-
   const aprovarDialog = (
-    <AlertDialog
-      open={aprovarAcao !== null}
+    <AprovarVagaDialog
+      aprovarAcao={aprovarAcao}
       onOpenChange={(open) => {
         if (!open) setAprovarAcao(null);
       }}
-    >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Aprovar vaga?</AlertDialogTitle>
-          <AlertDialogDescription>{aprovarDialogDescricao}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <Button onClick={confirmarAprovacao}>Confirmar aprovação</Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      onConfirm={confirmarAprovacao}
+    />
   );
 
   const motivoDialog = (
-    <Dialog
-      open={motivoAcao !== null}
+    <MotivoDialog
+      motivoAcao={motivoAcao}
       onOpenChange={(open) => {
         if (!open) setMotivoAcao(null);
       }}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {motivoAcao === "cancelar" ? "Cancelar vaga" : "Rejeitar solicitação"}
-          </DialogTitle>
-          <DialogDescription>
-            {motivoAcao === "cancelar"
-              ? "Informe o motivo do cancelamento. O gestor que solicitou a vaga será notificado."
-              : "Informe o motivo da rejeição. O gestor que solicitou a vaga será notificado."}
-          </DialogDescription>
-        </DialogHeader>
-        <Textarea
-          autoFocus
-          placeholder="Motivo..."
-          value={motivoTexto}
-          onChange={(e) => setMotivoTexto(e.target.value)}
-        />
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setMotivoAcao(null)}>
-            Voltar
-          </Button>
-          <Button variant="destructive" disabled={!motivoTexto.trim()} onClick={confirmarMotivo}>
-            Confirmar
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      motivoTexto={motivoTexto}
+      onMotivoTextoChange={setMotivoTexto}
+      onConfirm={confirmarMotivo}
+    />
   );
 
   const vagaCancelavelPeloGestor = situacaoOtimista === "pendente_gerente";

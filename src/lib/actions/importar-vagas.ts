@@ -9,15 +9,7 @@ import {
   getHorariosTrabalho,
   getSetores,
 } from "@/lib/data/lookups";
-import { validarLinha, type LinhaBruta, type LinhaValidada } from "@/lib/import/vagas";
-
-function normalizar(texto: string) {
-  return texto
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .trim()
-    .toLowerCase();
-}
+import { normalizar, validarLinha, type LinhaBruta, type LinhaValidada } from "@/lib/import/vagas";
 
 async function montarContexto() {
   const [cargos, setores, horarios, funcionarios, cargoSetorMap] = await Promise.all([

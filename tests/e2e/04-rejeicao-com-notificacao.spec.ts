@@ -24,7 +24,7 @@ test.describe("Solicitação (motivo aumento de quadro) → rejeição pela dire
       .getByLabel("Justificativa")
       .fill("Teste E2E automatizado: rejeição pela diretoria + notificação.");
     await sheetSolicitar.getByRole("button", { name: "Solicitar vaga" }).click();
-    await expect(gestor.page.getByText("Solicitação enviada ao RH")).toBeVisible({
+    await expect(gestor.page.getByText("Solicitação enviada para aprovação do gerente")).toBeVisible({
       timeout: 10_000,
     });
     await fecharSessao(gestor.context);
@@ -39,6 +39,10 @@ test.describe("Solicitação (motivo aumento de quadro) → rejeição pela dire
     await expect(cardDaVaga(gerente.page, vaga.numero)).toBeVisible();
     await cardDaVaga(gerente.page, vaga.numero)
       .getByRole("button", { name: "Aprovar" })
+      .click();
+    await gerente.page
+      .locator('[data-slot="alert-dialog-content"]')
+      .getByRole("button", { name: "Confirmar aprovação" })
       .click();
     await expect(gerente.page.getByText("Vaga aprovada")).toBeVisible();
     await fecharSessao(gerente.context);
@@ -80,7 +84,7 @@ test.describe("Solicitação (motivo aumento de quadro) → rejeição pela dire
       .getByLabel("Justificativa")
       .fill("Teste E2E automatizado: rejeição pelo gerente + notificação.");
     await sheetSolicitar.getByRole("button", { name: "Solicitar vaga" }).click();
-    await expect(gestor.page.getByText("Solicitação enviada ao RH")).toBeVisible({
+    await expect(gestor.page.getByText("Solicitação enviada para aprovação do gerente")).toBeVisible({
       timeout: 10_000,
     });
     await fecharSessao(gestor.context);

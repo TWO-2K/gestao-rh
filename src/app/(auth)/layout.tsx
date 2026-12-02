@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { MARCA } from "@/lib/constants";
 import { getLogoUrl } from "@/lib/data/config";
-import { ModeToggle } from "@/components/mode-toggle";
+import { ModeToggle } from "@/components/theme/mode-toggle";
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   const logoUrl = await getLogoUrl();

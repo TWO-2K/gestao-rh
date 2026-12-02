@@ -2,11 +2,17 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import {
+  setorFormSchema,
+  horarioTrabalhoFormSchema,
+  cargoFormSchema,
+} from "@/lib/validators/cargo";
 
 export async function criarSetor(nome: string) {
-  if (!nome.trim()) return { error: "Informe o nome do setor" };
+  const parsed = setorFormSchema.safeParse({ nome });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const supabase = await createClient();
-  const { error } = await supabase.from("setores").insert({ nome: nome.trim() });
+  const { error } = await supabase.from("setores").insert({ nome: parsed.data.nome });
   if (error) {
     console.error("criarSetor: falha ao inserir setor", error);
     return { error: error.message };
@@ -17,11 +23,12 @@ export async function criarSetor(nome: string) {
 }
 
 export async function atualizarSetor(id: string, nome: string) {
-  if (!nome.trim()) return { error: "Informe o nome do setor" };
+  const parsed = setorFormSchema.safeParse({ nome });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const supabase = await createClient();
   const { error } = await supabase
     .from("setores")
-    .update({ nome: nome.trim() })
+    .update({ nome: parsed.data.nome })
     .eq("id", id);
   if (error) {
     console.error("atualizarSetor: falha ao atualizar setor", error);
@@ -64,9 +71,10 @@ export async function excluirSetor(id: string) {
 }
 
 export async function criarHorarioTrabalho(nome: string) {
-  if (!nome.trim()) return { error: "Informe o nome do horário" };
+  const parsed = horarioTrabalhoFormSchema.safeParse({ nome });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const supabase = await createClient();
-  const { error } = await supabase.from("horarios_trabalho").insert({ nome: nome.trim() });
+  const { error } = await supabase.from("horarios_trabalho").insert({ nome: parsed.data.nome });
   if (error) {
     console.error("criarHorarioTrabalho: falha ao inserir horário", error);
     return { error: error.message };
@@ -77,11 +85,12 @@ export async function criarHorarioTrabalho(nome: string) {
 }
 
 export async function atualizarHorarioTrabalho(id: string, nome: string) {
-  if (!nome.trim()) return { error: "Informe o nome do horário" };
+  const parsed = horarioTrabalhoFormSchema.safeParse({ nome });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const supabase = await createClient();
   const { error } = await supabase
     .from("horarios_trabalho")
-    .update({ nome: nome.trim() })
+    .update({ nome: parsed.data.nome })
     .eq("id", id);
   if (error) {
     console.error("atualizarHorarioTrabalho: falha ao atualizar horário", error);
@@ -114,12 +123,12 @@ export async function excluirHorarioTrabalho(id: string) {
 }
 
 export async function criarCargo(nome: string, setorIds: string[]) {
-  if (!nome.trim()) return { error: "Informe o nome do cargo" };
-  if (setorIds.length === 0) return { error: "Selecione ao menos um setor" };
+  const parsed = cargoFormSchema.safeParse({ nome, setorIds });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const supabase = await createClient();
   const { data: cargo, error } = await supabase
     .from("cargos")
-    .insert({ nome: nome.trim() })
+    .insert({ nome: parsed.data.nome })
     .select("id")
     .single();
   if (error) {
@@ -129,7 +138,7 @@ export async function criarCargo(nome: string, setorIds: string[]) {
 
   const { error: vinculoError } = await supabase
     .from("cargo_setor")
-    .insert(setorIds.map((setorId) => ({ cargo_id: cargo.id, setor_id: setorId })));
+    .insert(parsed.data.setorIds.map((setorId) => ({ cargo_id: cargo.id, setor_id: setorId })));
   if (vinculoError) {
     console.error("criarCargo: falha ao vincular setores", vinculoError);
     return { error: vinculoError.message };
@@ -172,11 +181,14 @@ export async function excluirCargo(id: string) {
 }
 
 export async function atualizarCargo(id: string, nome: string, setorIds: string[]) {
-  if (!nome.trim()) return { error: "Informe o nome do cargo" };
-  if (setorIds.length === 0) return { error: "Selecione ao menos um setor" };
+  const parsed = cargoFormSchema.safeParse({ nome, setorIds });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const supabase = await createClient();
 
-  const { error } = await supabase.from("cargos").update({ nome: nome.trim() }).eq("id", id);
+  const { error } = await supabase
+    .from("cargos")
+    .update({ nome: parsed.data.nome })
+    .eq("id", id);
   if (error) {
     console.error("atualizarCargo: falha ao atualizar cargo", error);
     return { error: error.message };
@@ -193,7 +205,7 @@ export async function atualizarCargo(id: string, nome: string, setorIds: string[
 
   const { error: vinculoError } = await supabase
     .from("cargo_setor")
-    .insert(setorIds.map((setorId) => ({ cargo_id: id, setor_id: setorId })));
+    .insert(parsed.data.setorIds.map((setorId) => ({ cargo_id: id, setor_id: setorId })));
   if (vinculoError) {
     console.error("atualizarCargo: falha ao vincular setores", vinculoError);
     return { error: vinculoError.message };

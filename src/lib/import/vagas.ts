@@ -58,7 +58,7 @@ export type LinhaValidada = {
   } | null;
 };
 
-function normalizar(texto: string) {
+export function normalizar(texto: string) {
   return texto
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")

@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { SlidersHorizontal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,7 +22,8 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Label } from "@/components/ui/label";
+import { DateRangeFilter } from "@/components/shared/date-range-filter";
+import { useUrlFilter } from "@/hooks/use-url-filter";
 import { MOTIVO_VAGA_LABEL, SITUACAO_VAGA_LABEL, STATUS_SLA_LABEL } from "@/lib/constants";
 
 type Opcao = { id: string; nome: string };
@@ -49,27 +49,17 @@ export function VagasFiltros({
   isRecrutador?: boolean;
   isAdmin?: boolean;
 }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const { searchParams, setParam: setParamBase, clearParams } = useUrlFilter();
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [drawerAberto, setDrawerAberto] = useState(false);
 
   function setParam(key: string, value: string | null) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value && value !== "todos") {
-      params.set(key, value);
-    } else {
-      params.delete(key);
-    }
     // Qualquer mudança de filtro invalida a paginação atual.
-    if (key !== "pagina") params.delete("pagina");
-    router.push(`${pathname}?${params.toString()}`);
+    setParamBase(key, value, { clearValues: ["todos"], resetKeys: ["pagina"] });
   }
 
   function limparFiltros() {
-    const params = new URLSearchParams(searchParams.toString());
-    for (const key of [
+    clearParams([
       "unidade_id",
       "setor_id",
       "cargo_id",
@@ -84,10 +74,7 @@ export function VagasFiltros({
       "data_abertura_de",
       "data_abertura_ate",
       "pagina",
-    ]) {
-      params.delete(key);
-    }
-    router.push(`${pathname}?${params.toString()}`);
+    ]);
   }
 
   const filtrosAtivos = [
@@ -405,24 +392,13 @@ export function VagasFiltros({
                 </div>
               )}
 
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-xs text-muted-foreground">Data de abertura</Label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="date"
-                    className="rounded-md shadow-sm"
-                    defaultValue={searchParams.get("data_abertura_de") ?? ""}
-                    onChange={(e) => setParam("data_abertura_de", e.target.value || null)}
-                  />
-                  <span className="text-xs text-muted-foreground">até</span>
-                  <Input
-                    type="date"
-                    className="rounded-md shadow-sm"
-                    defaultValue={searchParams.get("data_abertura_ate") ?? ""}
-                    onChange={(e) => setParam("data_abertura_ate", e.target.value || null)}
-                  />
-                </div>
-              </div>
+              <DateRangeFilter
+                label="Data de abertura"
+                defaultValueDe={searchParams.get("data_abertura_de") ?? ""}
+                defaultValueAte={searchParams.get("data_abertura_ate") ?? ""}
+                onChangeDe={(v) => setParam("data_abertura_de", v || null)}
+                onChangeAte={(v) => setParam("data_abertura_ate", v || null)}
+              />
             </div>
 
             <SheetFooter>

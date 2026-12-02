@@ -3,6 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { funcionarioFormSchema } from "@/lib/validators/funcionario";
 
 export async function criarFuncionario(
   nome: string,
@@ -10,13 +11,14 @@ export async function criarFuncionario(
   email: string,
   ehGestor: boolean
 ) {
-  if (!nome.trim()) return { error: "Informe o nome do funcionário" };
+  const parsed = funcionarioFormSchema.safeParse({ nome, unidadeId, email, ehGestor });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const supabase = await createClient();
   const { error } = await supabase.from("funcionarios").insert({
-    nome: nome.trim(),
-    unidade_id: unidadeId || null,
-    email: email.trim().toLowerCase() || null,
-    eh_gestor: ehGestor,
+    nome: parsed.data.nome,
+    unidade_id: parsed.data.unidadeId || null,
+    email: parsed.data.email.trim().toLowerCase() || null,
+    eh_gestor: parsed.data.ehGestor,
   });
   if (error) {
     console.error("criarFuncionario: falha ao inserir funcionário", error);
@@ -34,16 +36,17 @@ export async function atualizarFuncionario(
   email: string,
   ehGestor: boolean
 ) {
-  if (!nome.trim()) return { error: "Informe o nome do funcionário" };
-  const emailNormalizado = email.trim().toLowerCase() || null;
+  const parsed = funcionarioFormSchema.safeParse({ nome, unidadeId, email, ehGestor });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const emailNormalizado = parsed.data.email.trim().toLowerCase() || null;
   const supabase = await createClient();
   const { error } = await supabase
     .from("funcionarios")
     .update({
-      nome: nome.trim(),
-      unidade_id: unidadeId || null,
+      nome: parsed.data.nome,
+      unidade_id: parsed.data.unidadeId || null,
       email: emailNormalizado,
-      eh_gestor: ehGestor,
+      eh_gestor: parsed.data.ehGestor,
     })
     .eq("id", id);
   if (error) {
