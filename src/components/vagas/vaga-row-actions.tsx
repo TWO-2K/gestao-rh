@@ -36,15 +36,17 @@ import {
   alterarSuspensaoVaga,
   aprovarVaga,
   aprovarVagaGerente,
+  aprovarVagaRH,
   assumirVaga,
   cancelarVaga,
   liberarVaga,
   rejeitarVaga,
   rejeitarVagaGerente,
+  rejeitarVagaRH,
 } from "@/lib/actions/vagas";
 import type { SituacaoVaga } from "@/types/database";
 
-type MotivoAcao = "cancelar" | "rejeitar" | "rejeitar_gerente";
+type MotivoAcao = "cancelar" | "rejeitar" | "rejeitar_gerente" | "rejeitar_rh";
 
 export function VagaRowActions({
   vagaId,
@@ -53,6 +55,7 @@ export function VagaRowActions({
   variant = "menu",
   isAdmin = false,
   isGerenteDaUnidade = false,
+  isCoordenadorRH = false,
   isGestor = false,
   somenteLeitura = false,
   recrutadorId = null,
@@ -65,6 +68,7 @@ export function VagaRowActions({
   variant?: "menu" | "buttons" | "card";
   isAdmin?: boolean;
   isGerenteDaUnidade?: boolean;
+  isCoordenadorRH?: boolean;
   isGestor?: boolean;
   somenteLeitura?: boolean;
   recrutadorId?: string | null;
@@ -144,12 +148,22 @@ export function VagaRowActions({
       toast.error(result.error);
       return;
     }
-    toast.success("Vaga aprovada e liberada para recrutamento");
+    toast.success("Vaga aprovada");
     router.refresh();
   }
 
   async function aprovarComoGerente() {
     const result = await aprovarVagaGerente(vagaId);
+    if (result.error) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success("Vaga aprovada");
+    router.refresh();
+  }
+
+  async function aprovarComoRH() {
+    const result = await aprovarVagaRH(vagaId);
     if (result.error) {
       toast.error(result.error);
       return;
@@ -199,7 +213,9 @@ export function VagaRowActions({
         ? await cancelarVaga(vagaId, motivo)
         : motivoAcao === "rejeitar_gerente"
           ? await rejeitarVagaGerente(vagaId, motivo)
-          : await rejeitarVaga(vagaId, motivo);
+          : motivoAcao === "rejeitar_rh"
+            ? await rejeitarVagaRH(vagaId, motivo)
+            : await rejeitarVaga(vagaId, motivo);
     setEnviando(false);
 
     if (result.error) {
@@ -368,6 +384,32 @@ export function VagaRowActions({
   }
 
   if (situacaoOtimista === "aguardando_diretoria") {
+    return null;
+  }
+
+  if (situacaoOtimista === "aguardando_rh" && isCoordenadorRH) {
+    return (
+      <>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            size="sm"
+            onClick={aprovarComoRH}
+            className="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-700"
+          >
+            <CheckCircle2 className="size-3.5" />
+            Aprovar
+          </Button>
+          <Button size="sm" variant="destructive" onClick={() => abrirMotivoDialog("rejeitar_rh")}>
+            <XCircle className="size-3.5" />
+            Rejeitar
+          </Button>
+        </div>
+        {motivoDialog}
+      </>
+    );
+  }
+
+  if (situacaoOtimista === "aguardando_rh") {
     return null;
   }
 

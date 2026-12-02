@@ -41,10 +41,11 @@ export default async function VagasPage({
   const isDiretoria = profile.papel === "diretoria";
   const isAdmin = profile.papel === "admin" || isDiretoria;
   const isGerente = profile.papel === "gerente";
-  const isRecrutador = !isGestor && !isAdmin && !isGerente;
-  // Diretoria e gerente só visualizam e aprovam/rejeitam as vagas pendentes
-  // que lhes cabem — não editam dados da vaga.
-  const somenteLeitura = isGestor || isDiretoria || isGerente;
+  const isCoordenadorRH = profile.papel === "coordenador_rh";
+  const isRecrutador = !isGestor && !isAdmin && !isGerente && !isCoordenadorRH;
+  // Diretoria, gerente e RH só visualizam e aprovam/rejeitam as vagas
+  // pendentes que lhes cabem — não editam dados da vaga.
+  const somenteLeitura = isGestor || isDiretoria || isGerente || isCoordenadorRH;
   const ehKanban = params.view !== "tabela";
 
   const paginaParam = Number.parseInt(params.pagina ?? "1", 10);
@@ -127,7 +128,7 @@ export default async function VagasPage({
           ) : (
             <>
               <ExportarVagas filtro={filtro} />
-              {!isDiretoria && (
+              {!isDiretoria && !isCoordenadorRH && (
                 <>
                   <Button
                     variant="outline"
@@ -183,6 +184,7 @@ export default async function VagasPage({
           ehKanban={ehKanban}
           isAdmin={isAdmin}
           isGestor={isGestor}
+          isCoordenadorRH={isCoordenadorRH}
           somenteLeitura={somenteLeitura}
           currentUserId={profile.id}
           unidades={unidades}
@@ -204,6 +206,7 @@ async function VagasConteudo({
   ehKanban,
   isAdmin,
   isGestor,
+  isCoordenadorRH,
   somenteLeitura,
   currentUserId,
   unidades,
@@ -219,6 +222,7 @@ async function VagasConteudo({
   ehKanban: boolean;
   isAdmin: boolean;
   isGestor: boolean;
+  isCoordenadorRH: boolean;
   somenteLeitura: boolean;
   currentUserId: string;
   unidades: Awaited<ReturnType<typeof getUnidades>>;
@@ -251,6 +255,7 @@ async function VagasConteudo({
             cargoSetorMap={cargoSetorMap}
             isAdmin={isAdmin}
             isGestor={isGestor}
+            isCoordenadorRH={isCoordenadorRH}
             somenteLeitura={somenteLeitura}
             currentUserId={currentUserId}
             unidadesGerente={unidadesGerente}

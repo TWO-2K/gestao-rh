@@ -105,6 +105,7 @@ export function EditarUsuarioDialog({
                 <SelectItem value="diretoria">Diretoria</SelectItem>
                 <SelectItem value="gerente">Gerente</SelectItem>
                 <SelectItem value="gestor">Gestor(a) solicitante</SelectItem>
+                <SelectItem value="coordenador_rh">Coordenador(a) de RH</SelectItem>
                 <SelectItem value="recrutador">Recrutador(a)</SelectItem>
               </SelectContent>
             </Select>

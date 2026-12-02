@@ -13,6 +13,7 @@ export const MOTIVO_VAGA_LABEL: Record<string, string> = {
 export const SITUACAO_VAGA_LABEL: Record<string, string> = {
   pendente_gerente: "Aguardando gerente",
   aguardando_diretoria: "Aguardando diretoria",
+  aguardando_rh: "Aguardando RH",
   em_aberto: "Em aberto",
   fechado: "Fechado",
   cancelado: "Cancelado",
@@ -34,6 +35,7 @@ export const STATUS_SLA_BADGE_VARIANT: Record<string, string> = {
 export const SITUACAO_BADGE_VARIANT: Record<string, string> = {
   pendente_gerente: "bg-orange-500 text-white border-orange-500 dark:bg-orange-500 dark:border-orange-500",
   aguardando_diretoria: "bg-amber-500 text-white border-amber-500 dark:bg-amber-500 dark:border-amber-500",
+  aguardando_rh: "bg-cyan-600 text-white border-cyan-600 dark:bg-cyan-500 dark:border-cyan-500",
   em_aberto: "bg-emerald-600 text-white border-emerald-600 dark:bg-emerald-500 dark:border-emerald-500",
   fechado: "bg-slate-500 text-white border-slate-500 dark:bg-slate-600 dark:border-slate-600",
   cancelado: "bg-red-600 text-white border-red-600 dark:bg-red-500 dark:border-red-500",
@@ -57,6 +59,7 @@ export const PAPEL_LABEL: Record<string, string> = {
   recrutador: "Recrutador(a)",
   gestor: "Gestor(a) solicitante",
   gerente: "Gerente",
+  coordenador_rh: "Coordenador(a) de RH",
 };
 
 export const PAPEL_BADGE_VARIANT: Record<string, string> = {
@@ -65,6 +68,7 @@ export const PAPEL_BADGE_VARIANT: Record<string, string> = {
   recrutador: "bg-blue-600 text-white border-blue-600 dark:bg-blue-500 dark:border-blue-500",
   gestor: "bg-amber-600 text-white border-amber-600 dark:bg-amber-500 dark:border-amber-500",
   gerente: "bg-violet-600 text-white border-violet-600 dark:bg-violet-500 dark:border-violet-500",
+  coordenador_rh: "bg-cyan-600 text-white border-cyan-600 dark:bg-cyan-500 dark:border-cyan-500",
 };
 
 // Tipos de notificação válidos no app (a tabela guarda `tipo` como texto livre —
@@ -78,6 +82,9 @@ export type TipoNotificacao =
   | "vaga_pendente_gerente"
   | "vaga_aprovada_gerente"
   | "vaga_rejeitada_gerente"
+  | "vaga_pendente_rh"
+  | "vaga_aprovada_rh"
+  | "vaga_rejeitada_rh"
   | "vaga_cancelada"
   | "experiencia_1_vencendo"
   | "experiencia_2_vencendo"
@@ -93,6 +100,9 @@ export const TIPO_NOTIFICACAO_LABEL: Record<string, string> = {
   vaga_pendente_gerente: "Aguardando aprovação do gerente",
   vaga_aprovada_gerente: "Aprovada pelo gerente",
   vaga_rejeitada_gerente: "Rejeitada pelo gerente",
+  vaga_pendente_rh: "Aguardando validação do RH",
+  vaga_aprovada_rh: "Aprovada pelo RH",
+  vaga_rejeitada_rh: "Rejeitada pelo RH",
   vaga_cancelada: "Vaga cancelada",
   experiencia_1_vencendo: "1º período de experiência vencendo",
   experiencia_2_vencendo: "2º período de experiência vencendo",

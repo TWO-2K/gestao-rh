@@ -20,6 +20,7 @@ export function NotificacoesListaRealtime() {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       timeoutRef.current = setTimeout(() => router.refresh(), 300);
     },
+    onReconnect: () => router.refresh(),
   });
 
   return null;

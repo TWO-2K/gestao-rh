@@ -21,6 +21,7 @@ export function DashboardRealtimeRefresh() {
       // Tela agregada: não precisa reagir em tempo real no nível de segundos.
       timeoutRef.current = setTimeout(() => router.refresh(), 1000);
     },
+    onReconnect: () => router.refresh(),
   });
 
   return null;

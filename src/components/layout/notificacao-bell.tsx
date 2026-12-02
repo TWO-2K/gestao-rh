@@ -126,6 +126,7 @@ export function NotificacaoBell({
       if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
       refreshTimeoutRef.current = setTimeout(() => router.refresh(), 300);
     },
+    onReconnect: () => router.refresh(),
   });
 
   function abrir(notificacao: Notificacao) {

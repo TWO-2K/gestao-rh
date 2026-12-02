@@ -29,6 +29,7 @@ type Mode = "view" | "edit";
 const COLUNAS: { situacao: SituacaoVaga; titulo: string }[] = [
   { situacao: "pendente_gerente", titulo: "Aguardando gerente" },
   { situacao: "aguardando_diretoria", titulo: "Aguardando diretoria" },
+  { situacao: "aguardando_rh", titulo: "Aguardando RH" },
   { situacao: "em_aberto", titulo: "Em aberto" },
   { situacao: "fechado", titulo: "Fechado" },
   { situacao: "cancelado", titulo: "Cancelado" },
@@ -38,6 +39,7 @@ const COLUNAS: { situacao: SituacaoVaga; titulo: string }[] = [
 const COLUNA_COR: Record<SituacaoVaga, string> = {
   pendente_gerente: "bg-orange-500",
   aguardando_diretoria: "bg-amber-500",
+  aguardando_rh: "bg-cyan-600",
   em_aberto: "bg-emerald-600",
   fechado: "bg-slate-500",
   cancelado: "bg-red-600",
@@ -63,6 +65,7 @@ export function VagasKanban({
   cargoSetorMap,
   isAdmin = false,
   isGestor = false,
+  isCoordenadorRH = false,
   somenteLeitura = false,
   currentUserId,
   unidadesGerente = [],
@@ -76,6 +79,7 @@ export function VagasKanban({
   cargoSetorMap: Record<string, string[]>;
   isAdmin?: boolean;
   isGestor?: boolean;
+  isCoordenadorRH?: boolean;
   somenteLeitura?: boolean;
   currentUserId?: string;
   unidadesGerente?: string[];
@@ -299,6 +303,7 @@ export function VagasKanban({
                           variant="card"
                           isAdmin={isAdmin}
                           isGerenteDaUnidade={unidadesGerente.includes(vaga.unidade_id)}
+                          isCoordenadorRH={isCoordenadorRH}
                           isGestor={isGestor}
                           somenteLeitura={somenteLeitura}
                           recrutadorId={vaga.recrutador_id}

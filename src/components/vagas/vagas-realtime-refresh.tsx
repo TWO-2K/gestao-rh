@@ -21,6 +21,7 @@ export function VagasRealtimeRefresh() {
       // Debounce maior: importação de planilha pode gerar vários INSERTs em sequência.
       timeoutRef.current = setTimeout(() => router.refresh(), 500);
     },
+    onReconnect: () => router.refresh(),
   });
 
   return null;

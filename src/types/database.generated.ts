@@ -701,6 +701,10 @@ export type Database = {
         Returns: boolean
       }
       fn_is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      fn_is_coordenador_rh: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       fn_is_gerente_da_unidade: {
         Args: { p_unidade_id: string }
         Returns: boolean
@@ -745,7 +749,13 @@ export type Database = {
     }
     Enums: {
       motivo_vaga: "substituicao" | "aumento_de_quadro"
-      papel_usuario: "diretoria" | "recrutador" | "gestor" | "admin" | "gerente"
+      papel_usuario:
+        | "diretoria"
+        | "recrutador"
+        | "gestor"
+        | "admin"
+        | "gerente"
+        | "coordenador_rh"
       situacao_vaga:
         | "em_aberto"
         | "fechado"
@@ -753,6 +763,7 @@ export type Database = {
         | "aguardando_diretoria"
         | "rejeitado"
         | "pendente_gerente"
+        | "aguardando_rh"
       status_experiencia: "pendente" | "aprovado" | "reprovado"
     }
     CompositeTypes: {
@@ -882,7 +893,14 @@ export const Constants = {
   public: {
     Enums: {
       motivo_vaga: ["substituicao", "aumento_de_quadro"],
-      papel_usuario: ["diretoria", "recrutador", "gestor", "admin", "gerente"],
+      papel_usuario: [
+        "diretoria",
+        "recrutador",
+        "gestor",
+        "admin",
+        "gerente",
+        "coordenador_rh",
+      ],
       situacao_vaga: [
         "em_aberto",
         "fechado",
@@ -890,6 +908,7 @@ export const Constants = {
         "aguardando_diretoria",
         "rejeitado",
         "pendente_gerente",
+        "aguardando_rh",
       ],
       status_experiencia: ["pendente", "aprovado", "reprovado"],
     },

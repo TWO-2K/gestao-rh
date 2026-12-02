@@ -30,6 +30,7 @@ export type NavItem = {
   hideFromGestor?: boolean;
   hideFromDiretoria?: boolean;
   hideFromGerente?: boolean;
+  hideFromCoordenadorRH?: boolean;
 };
 
 export const NAV_ITEMS: NavItem[] = [
@@ -55,6 +56,7 @@ export const NAV_ITEMS: NavItem[] = [
     hideFromGestor: true,
     hideFromDiretoria: true,
     hideFromGerente: true,
+    hideFromCoordenadorRH: true,
   },
   {
     href: "/usuarios",
@@ -63,6 +65,7 @@ export const NAV_ITEMS: NavItem[] = [
     somenteAdmin: true,
     hideFromGestor: true,
     hideFromGerente: true,
+    hideFromCoordenadorRH: true,
   },
   {
     href: "/configuracoes",
@@ -71,6 +74,7 @@ export const NAV_ITEMS: NavItem[] = [
     somenteAdmin: true,
     hideFromGestor: true,
     hideFromGerente: true,
+    hideFromCoordenadorRH: true,
   },
 ];
 
@@ -78,12 +82,14 @@ export function filtrarNavItems(papel: string): NavItem[] {
   const isGestor = papel === "gestor";
   const isDiretoria = papel === "diretoria";
   const isGerente = papel === "gerente";
+  const isCoordenadorRH = papel === "coordenador_rh";
   return NAV_ITEMS.filter(
     (item) =>
       (!item.somenteAdmin || papel === "admin") &&
       (!isGestor || !item.hideFromGestor) &&
       (!isDiretoria || !item.hideFromDiretoria) &&
-      (!isGerente || !item.hideFromGerente)
+      (!isGerente || !item.hideFromGerente) &&
+      (!isCoordenadorRH || !item.hideFromCoordenadorRH)
   );
 }
 

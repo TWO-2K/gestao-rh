@@ -103,7 +103,10 @@ async function UsuariosConteudo({
                 <TableCell className="flex flex-wrap gap-1">
                   {u.unidades.length === 0 ? (
                     <span className="text-xs text-muted-foreground">
-                      {u.papel === "admin" || u.papel === "diretoria" || u.papel === "recrutador"
+                      {u.papel === "admin" ||
+                      u.papel === "diretoria" ||
+                      u.papel === "recrutador" ||
+                      u.papel === "coordenador_rh"
                         ? "Todas"
                         : "—"}
                     </span>
