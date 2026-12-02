@@ -16,7 +16,7 @@ test.describe("Solicitação (motivo substituição) → recrutador assume → c
     browser,
   }) => {
     // 1. gestor2 solicita (motivo "substituição" não exige aprovação da
-    //    diretoria: já nasce em "Em aberto").
+    //    diretoria: depois do gerente aprovar, vai direto para o RH).
     const gestor2 = await novaSessao(browser, "gestor2");
     await gestor2.page.getByRole("button", { name: "Solicitar vaga" }).click();
     const sheetSolicitar = sheetAberto(gestor2.page);
@@ -30,9 +30,27 @@ test.describe("Solicitação (motivo substituição) → recrutador assume → c
     await fecharSessao(gestor2.context);
 
     const vaga = await vagaMaisRecente({ cargo_nome: CARGO });
-    expect(vaga.situacao).toBe("em_aberto");
+    expect(vaga.situacao).toBe("pendente_gerente");
 
-    // 2. Recrutador assume e cancela a vaga.
+    // 2. Gerente aprova (substituição → vai direto para aguardando_rh).
+    const gerente = await novaSessao(browser, "gerente");
+    await expect(cardDaVaga(gerente.page, vaga.numero)).toBeVisible();
+    await cardDaVaga(gerente.page, vaga.numero)
+      .getByRole("button", { name: "Aprovar" })
+      .click();
+    await expect(gerente.page.getByText("Vaga aprovada")).toBeVisible();
+    await fecharSessao(gerente.context);
+
+    // 3. Coordenador do RH valida e libera a vaga para recrutamento.
+    const rh = await novaSessao(browser, "coordenador_rh");
+    await expect(cardDaVaga(rh.page, vaga.numero)).toBeVisible();
+    await cardDaVaga(rh.page, vaga.numero)
+      .getByRole("button", { name: "Aprovar" })
+      .click();
+    await expect(rh.page.getByText("Vaga aprovada e liberada para recrutamento")).toBeVisible();
+    await fecharSessao(rh.context);
+
+    // 4. Recrutador assume e cancela a vaga.
     const recrutador = await novaSessao(browser, "recrutador");
     const card = cardDaVaga(recrutador.page, vaga.numero);
     await expect(card).toBeVisible();
@@ -50,7 +68,7 @@ test.describe("Solicitação (motivo substituição) → recrutador assume → c
     await expect(recrutador.page.getByText("Vaga cancelada")).toBeVisible();
     await fecharSessao(recrutador.context);
 
-    // 3. gestor2 confere a notificação de cancelamento.
+    // 5. gestor2 confere a notificação de cancelamento.
     const gestor2depois = await novaSessao(browser, "gestor2");
     await gestor2depois.page.goto("/notificacoes");
     await expect(

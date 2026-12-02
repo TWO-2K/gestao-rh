@@ -10,7 +10,7 @@ import { vagaMaisRecente } from "./db";
 
 const CARGO = "AÇOUGUEIRO";
 const UNIDADE = "Alcindo Cacela";
-const GESTOR = "Gestor Kevin a";
+const GESTOR = "Gestor";
 
 test.describe("Fluxo B: recrutador cria a vaga direto, atribuindo um gestor", () => {
   test("nasce em 'Em aberto' (sem aprovação da diretoria) e aceita liberar/assumir e suspender/reativar", async ({

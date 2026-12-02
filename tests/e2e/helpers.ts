@@ -1,6 +1,6 @@
 import type { Browser, BrowserContext, Locator, Page } from "@playwright/test";
 
-export type Papel = "admin" | "diretor" | "gestor" | "gestor2" | "recrutador";
+export type Papel = "admin" | "diretor" | "gestor" | "gestor2" | "recrutador" | "gerente" | "coordenador_rh";
 
 function credenciais(papel: Papel) {
   const prefixo = papel.toUpperCase();

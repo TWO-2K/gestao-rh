@@ -14,7 +14,7 @@ import { vagaMaisRecente } from "./db";
 
 const CARGO = "ANALISTA DE RH";
 
-test.describe("Fluxo A: gestor solicita → diretor aprova → recrutador assume e fecha", () => {
+test.describe("Fluxo A: gestor solicita → gerente aprova → diretor aprova → RH aprova → recrutador assume e fecha", () => {
   test("segue o ciclo completo até a aprovação do 1º período de experiência", async ({ browser }) => {
     // 1. Gestor solicita a vaga (motivo que exige aprovação da diretoria).
     const gestor = await novaSessao(browser, "gestor");
@@ -24,24 +24,42 @@ test.describe("Fluxo A: gestor solicita → diretor aprova → recrutador assume
     await selecionarPorRotulo(sheetSolicitar, "Motivo", "Aumento de Quadro");
     await sheetSolicitar
       .getByLabel("Justificativa")
-      .fill("Teste E2E automatizado: fluxo A (gestor → diretor → recrutador).");
+      .fill("Teste E2E automatizado: fluxo A (gestor → gerente → diretor → RH → recrutador).");
     await sheetSolicitar.getByRole("button", { name: "Solicitar vaga" }).click();
     await expect(gestor.page.getByText("Solicitação enviada ao RH")).toBeVisible();
     await fecharSessao(gestor.context);
 
     const vaga = await vagaMaisRecente({ cargo_nome: CARGO });
-    expect(vaga.situacao).toBe("aguardando_diretoria");
+    expect(vaga.situacao).toBe("pendente_gerente");
 
-    // 2. Diretor aprova a solicitação.
+    // 2. Gerente aprova a solicitação (aumento de quadro → segue para a diretoria).
+    const gerente = await novaSessao(browser, "gerente");
+    await expect(cardDaVaga(gerente.page, vaga.numero)).toBeVisible();
+    await cardDaVaga(gerente.page, vaga.numero)
+      .getByRole("button", { name: "Aprovar" })
+      .click();
+    await expect(gerente.page.getByText("Vaga aprovada")).toBeVisible();
+    await fecharSessao(gerente.context);
+
+    // 3. Diretor aprova a solicitação.
     const diretor = await novaSessao(browser, "diretor");
     await expect(cardDaVaga(diretor.page, vaga.numero)).toBeVisible();
     await cardDaVaga(diretor.page, vaga.numero)
       .getByRole("button", { name: "Aprovar" })
       .click();
-    await expect(diretor.page.getByText("Vaga aprovada e liberada para recrutamento")).toBeVisible();
+    await expect(diretor.page.getByText("Vaga aprovada")).toBeVisible();
     await fecharSessao(diretor.context);
 
-    // 3. Recrutador assume a vaga, já "em aberto".
+    // 4. Coordenador do RH valida e libera a vaga para recrutamento.
+    const rh = await novaSessao(browser, "coordenador_rh");
+    await expect(cardDaVaga(rh.page, vaga.numero)).toBeVisible();
+    await cardDaVaga(rh.page, vaga.numero)
+      .getByRole("button", { name: "Aprovar" })
+      .click();
+    await expect(rh.page.getByText("Vaga aprovada e liberada para recrutamento")).toBeVisible();
+    await fecharSessao(rh.context);
+
+    // 5. Recrutador assume a vaga, já "em aberto".
     const recrutador = await novaSessao(browser, "recrutador");
     await expect(cardDaVaga(recrutador.page, vaga.numero)).toBeVisible();
     await cardDaVaga(recrutador.page, vaga.numero)

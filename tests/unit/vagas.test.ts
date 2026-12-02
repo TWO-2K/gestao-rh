@@ -23,6 +23,7 @@ import {
   aprovarVaga,
   rejeitarVaga,
   aprovarVagaGerente,
+  rejeitarVagaGerente,
   aprovarVagaRH,
   rejeitarVagaRH,
   cancelarVaga,
@@ -277,6 +278,92 @@ describe("aprovarVagaGerente", () => {
   });
 });
 
+describe("rejeitarVagaGerente", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("recusa quando o usuário não é gerente", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({
+      data: { unidade_id: "unidade-1", observacoes: null, gestor_id: "func-1", numero: 20, cargos: { nome: "Caixa" } },
+    }); // select vaga
+    mock.queueResult({ data: { papel: "gestor" } }); // exigirGerenteDaUnidade: profiles
+
+    const result = await rejeitarVagaGerente("vaga-1", "sem orçamento");
+
+    expect(result.error).toMatch(/sem permissão/i);
+  });
+
+  it("recusa quando o usuário é gerente, mas não desta unidade", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({
+      data: { unidade_id: "unidade-1", observacoes: null, gestor_id: "func-1", numero: 21, cargos: { nome: "Caixa" } },
+    }); // select vaga
+    mock.queueResult({ data: { papel: "gerente" } }); // exigirGerenteDaUnidade: profiles
+    mock.queueResult({ data: null }); // exigirGerenteDaUnidade: profile_unidades (sem vínculo)
+
+    const result = await rejeitarVagaGerente("vaga-1", "sem orçamento");
+
+    expect(result.error).toMatch(/não é gerente desta unidade/i);
+  });
+
+  it("concatena o motivo às observações e notifica o gestor via client admin", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({
+      data: {
+        unidade_id: "unidade-1",
+        observacoes: "obs antiga",
+        gestor_id: "func-1",
+        numero: 22,
+        cargos: { nome: "Vendedor" },
+      },
+    }); // select vaga
+    mock.queueResult({ data: { papel: "gerente" } }); // exigirGerenteDaUnidade: profiles
+    mock.queueResult({ data: { profile_id: "user-1" } }); // exigirGerenteDaUnidade: profile_unidades
+    mock.queueResult({ error: null }); // update
+
+    const adminClientMock = createSupabaseMock();
+    adminMock.createAdminClient.mockReturnValue(adminClientMock.supabase);
+    adminClientMock.queueResult({ data: { id: "profile-gestor-9" } }); // profiles do gestor via admin
+
+    const result = await rejeitarVagaGerente("vaga-1", "  vaga fora do orçamento  ");
+
+    expect(result.error).toBeNull();
+    expect(mock.updates[0].payload).toMatchObject({
+      situacao: "rejeitado",
+      observacoes: "obs antiga\nRejeitado pelo gerente da unidade: vaga fora do orçamento",
+    });
+    expect(mock.rpc).toHaveBeenCalledWith(
+      "fn_criar_notificacao",
+      expect.objectContaining({ p_destinatario_id: "profile-gestor-9", p_tipo: "vaga_rejeitada_gerente" })
+    );
+    expect(pushMock.enviarPush).toHaveBeenCalledWith(
+      "profile-gestor-9",
+      expect.objectContaining({ titulo: "Solicitação de vaga rejeitada pelo gerente" })
+    );
+  });
+
+  it("não quebra quando a vaga não tem gestor_id (não notifica ninguém)", async () => {
+    const mock = createSupabaseMock();
+    serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({
+      data: { unidade_id: "unidade-1", observacoes: null, gestor_id: null, numero: 23, cargos: null },
+    }); // select vaga
+    mock.queueResult({ data: { papel: "gerente" } }); // exigirGerenteDaUnidade: profiles
+    mock.queueResult({ data: { profile_id: "user-1" } }); // exigirGerenteDaUnidade: profile_unidades
+    mock.queueResult({ error: null }); // update
+
+    const result = await rejeitarVagaGerente("vaga-1", "sem necessidade");
+
+    expect(result.error).toBeNull();
+    expect(adminMock.createAdminClient).not.toHaveBeenCalled();
+  });
+});
+
 describe("aprovarVagaRH", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -474,7 +561,7 @@ describe("atualizarVaga", () => {
     serverMock.createClient.mockResolvedValue(mock.supabase);
     mock.queueResult({ data: { situacao: "em_aberto", gestor_id: "func-1", numero: 1, cargos: null } }); // vagaAnterior
     mock.queueResult({ data: { papel: "admin" } }); // obterUsuarioEPapel: profiles
-    mock.queueResult({ error: null }); // update
+    mock.queueResult({ data: { id: "vaga-1" }, error: null }); // update
 
     const result = await atualizarVaga("vaga-1", valoresVagaForm());
 
@@ -526,7 +613,7 @@ describe("atualizarVaga", () => {
       data: { situacao: "em_aberto", gestor_id: "func-1", numero: 7, cargos: { nome: "Caixa" } },
     }); // vagaAnterior
     mock.queueResult({ data: { papel: "admin" } }); // obterUsuarioEPapel: profiles
-    mock.queueResult({ error: null }); // update
+    mock.queueResult({ data: { id: "vaga-1" }, error: null }); // update
 
     const adminClientMock = createSupabaseMock();
     adminMock.createAdminClient.mockReturnValue(adminClientMock.supabase);
