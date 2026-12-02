@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -25,6 +25,8 @@ import {
 } from "@/components/ui/card";
 
 const EMAIL_LEMBRADO_KEY = "gestao-rh:email-lembrado";
+const SESSAO_COOKIE = "sessao-iniciada-em";
+const SESSAO_MAX_IDADE_SEGUNDOS = 7 * 24 * 60 * 60;
 
 const schema = z.object({
   email: z.string().email("Informe um e-mail válido"),
@@ -52,22 +54,26 @@ export function LoginForm() {
     defaultValues: { email: emailLembrado, password: "" },
   });
 
-  async function onSubmit(values: FormValues) {
-    setErro(null);
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword(values);
-    if (error) {
-      setErro("E-mail ou senha incorretos.");
-      return;
-    }
-    if (lembrarAcesso) {
-      localStorage.setItem(EMAIL_LEMBRADO_KEY, values.email);
-    } else {
-      localStorage.removeItem(EMAIL_LEMBRADO_KEY);
-    }
-    router.replace("/vagas");
-    router.refresh();
-  }
+  const onSubmit = useCallback(
+    async (values: FormValues) => {
+      setErro(null);
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithPassword(values);
+      if (error) {
+        setErro("E-mail ou senha incorretos.");
+        return;
+      }
+      if (lembrarAcesso) {
+        localStorage.setItem(EMAIL_LEMBRADO_KEY, values.email);
+      } else {
+        localStorage.removeItem(EMAIL_LEMBRADO_KEY);
+      }
+      document.cookie = `${SESSAO_COOKIE}=${Date.now()}; path=/; max-age=${SESSAO_MAX_IDADE_SEGUNDOS}`;
+      router.replace("/vagas");
+      router.refresh();
+    },
+    [lembrarAcesso, router]
+  );
 
   return (
     <Card className="w-full max-w-sm">
