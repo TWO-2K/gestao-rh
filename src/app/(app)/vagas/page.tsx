@@ -279,7 +279,9 @@ async function VagasConteudo({
             somenteLeitura={somenteLeitura}
             isGestor={isGestor}
             isAdmin={isAdmin}
+            isCoordenadorRH={isCoordenadorRH}
             currentUserId={currentUserId}
+            unidadesGerente={unidadesGerente}
           />
           <PaginationControls paginaAtual={pagina} totalPaginas={totalPaginas} />
         </>

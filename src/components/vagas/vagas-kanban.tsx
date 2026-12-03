@@ -334,6 +334,9 @@ export function VagasKanban({
         onOpenChange={setSheetAberto}
         somenteLeitura={somenteLeitura}
         isGestor={isGestor}
+        isAdmin={isAdmin}
+        isGerenteDaUnidade={!!vagaSelecionada && unidadesGerente.includes(vagaSelecionada.unidade_id)}
+        isCoordenadorRH={isCoordenadorRH}
         currentUserId={currentUserId}
         onEditarSolicitacao={
           isGestor && vagaSelecionada

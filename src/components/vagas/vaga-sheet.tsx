@@ -205,6 +205,9 @@ export function VagaSheet({
   onOpenChange: onOpenChangeProp,
   somenteLeitura = false,
   isGestor = false,
+  isAdmin = false,
+  isGerenteDaUnidade = false,
+  isCoordenadorRH = false,
   onEditarSolicitacao,
   currentUserId,
 }: {
@@ -221,6 +224,9 @@ export function VagaSheet({
   onOpenChange?: (open: boolean) => void;
   somenteLeitura?: boolean;
   isGestor?: boolean;
+  isAdmin?: boolean;
+  isGerenteDaUnidade?: boolean;
+  isCoordenadorRH?: boolean;
   onEditarSolicitacao?: () => void;
   currentUserId?: string;
 }) {
@@ -549,9 +555,9 @@ export function VagaSheet({
               </SheetFooter>
             )}
 
-            {somenteLeitura && isGestor && (
+            {somenteLeitura && (
               <SheetFooter className="flex-row justify-end gap-2 px-6 py-4">
-                {onEditarSolicitacao && vaga.situacao === "pendente_gerente" && (
+                {isGestor && onEditarSolicitacao && vaga.situacao === "pendente_gerente" && (
                   <Button variant="outline" size="sm" onClick={onEditarSolicitacao}>
                     <Pencil className="size-4" />
                     Editar solicitação
@@ -562,7 +568,10 @@ export function VagaSheet({
                   situacao={vaga.situacao}
                   suspensa={vaga.suspensa}
                   variant="buttons"
-                  isGestor
+                  isGestor={isGestor}
+                  isAdmin={isAdmin}
+                  isGerenteDaUnidade={isGerenteDaUnidade}
+                  isCoordenadorRH={isCoordenadorRH}
                   somenteLeitura
                   currentUserId={currentUserId}
                 />

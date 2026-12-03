@@ -48,7 +48,9 @@ export function VagasTable({
   somenteLeitura = false,
   isGestor = false,
   isAdmin = false,
+  isCoordenadorRH = false,
   currentUserId,
+  unidadesGerente = [],
 }: {
   vagas: VagaDetalhada[];
   unidades: Opcao[];
@@ -60,7 +62,9 @@ export function VagasTable({
   somenteLeitura?: boolean;
   isGestor?: boolean;
   isAdmin?: boolean;
+  isCoordenadorRH?: boolean;
   currentUserId?: string;
+  unidadesGerente?: string[];
 }) {
   const [vagaSelecionada, setVagaSelecionada] = useState<VagaDetalhada | null>(null);
   const [modo, setModo] = useState<Mode>("view");
@@ -192,6 +196,9 @@ export function VagasTable({
         onOpenChange={setSheetAberto}
         somenteLeitura={somenteLeitura}
         isGestor={isGestor}
+        isAdmin={isAdmin}
+        isGerenteDaUnidade={!!vagaSelecionada && unidadesGerente.includes(vagaSelecionada.unidade_id)}
+        isCoordenadorRH={isCoordenadorRH}
         currentUserId={currentUserId}
         onEditarSolicitacao={
           isGestor && vagaSelecionada
