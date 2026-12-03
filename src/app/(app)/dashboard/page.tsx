@@ -103,7 +103,11 @@ async function DashboardConteudo({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div
+        className={`grid grid-cols-2 gap-3 sm:gap-4 ${
+          kpis.length === 5 ? "lg:grid-cols-5" : "lg:grid-cols-4"
+        }`}
+      >
         {kpis.map((kpi) => (
           <Card key={kpi.label}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">

@@ -48,6 +48,32 @@ export async function aprovarVaga(id: string) {
     await notificarComLog("enviar push de vaga pendente de validação do RH", () =>
       enviarPushPorPapel(["coordenador_rh"], { titulo, mensagem, url: "/vagas" })
     );
+
+    if (vaga.gestor_id) {
+      const admin = createAdminClient();
+      const { data: gestorProfile } = await admin
+        .from("profiles")
+        .select("id")
+        .eq("colaborador_id", vaga.gestor_id)
+        .maybeSingle();
+
+      if (gestorProfile) {
+        const tituloGestor = "Solicitação aprovada pela diretoria";
+        const mensagemGestor = `A solicitação de ${cargoNome} (nº ${vaga.numero}) foi aprovada pela diretoria e segue para validação do RH.`;
+        await notificarComLog("notificar gestor de vaga aprovada pela diretoria", () =>
+          supabase.rpc("fn_criar_notificacao", {
+            p_destinatario_id: gestorProfile.id,
+            p_tipo: "vaga_aprovada",
+            p_titulo: tituloGestor,
+            p_mensagem: mensagemGestor,
+            p_vaga_id: id,
+          })
+        );
+        await notificarComLog("enviar push de vaga aprovada pela diretoria", () =>
+          enviarPush(gestorProfile.id, { titulo: tituloGestor, mensagem: mensagemGestor, url: "/notificacoes" })
+        );
+      }
+    }
   });
 
   revalidatePath("/vagas");
@@ -113,6 +139,32 @@ export async function aprovarVagaGerente(id: string) {
           url: "/vagas",
         })
       );
+
+      if (vaga.gestor_id) {
+        const admin = createAdminClient();
+        const { data: gestorProfile } = await admin
+          .from("profiles")
+          .select("id")
+          .eq("colaborador_id", vaga.gestor_id)
+          .maybeSingle();
+
+        if (gestorProfile) {
+          const tituloGestor = "Solicitação aprovada pelo gerente";
+          const mensagemGestor = `A solicitação de aumento de quadro para ${cargoNome} (nº ${vaga.numero}) foi aprovada pelo gerente da unidade e segue para aprovação da diretoria.`;
+          await notificarComLog("notificar gestor de vaga aprovada pelo gerente", () =>
+            supabase.rpc("fn_criar_notificacao", {
+              p_destinatario_id: gestorProfile.id,
+              p_tipo: "vaga_aprovada_gerente",
+              p_titulo: tituloGestor,
+              p_mensagem: mensagemGestor,
+              p_vaga_id: id,
+            })
+          );
+          await notificarComLog("enviar push de vaga aprovada pelo gerente", () =>
+            enviarPush(gestorProfile.id, { titulo: tituloGestor, mensagem: mensagemGestor, url: "/notificacoes" })
+          );
+        }
+      }
     } else {
       const titulo = "Nova solicitação aguardando validação do RH";
       const mensagem = `Solicitação de ${cargoNome} (nº ${vaga.numero}) foi aprovada pelo gerente da unidade e aguarda validação do RH para entrar em recrutamento.`;
@@ -128,6 +180,32 @@ export async function aprovarVagaGerente(id: string) {
       await notificarComLog("enviar push de vaga pendente de validação do RH", () =>
         enviarPushPorPapel(["coordenador_rh"], { titulo, mensagem, url: "/vagas" })
       );
+
+      if (vaga.gestor_id) {
+        const admin = createAdminClient();
+        const { data: gestorProfile } = await admin
+          .from("profiles")
+          .select("id")
+          .eq("colaborador_id", vaga.gestor_id)
+          .maybeSingle();
+
+        if (gestorProfile) {
+          const tituloGestor = "Solicitação aprovada pelo gerente";
+          const mensagemGestor = `A solicitação de ${cargoNome} (nº ${vaga.numero}) foi aprovada pelo gerente da unidade e segue para validação do RH.`;
+          await notificarComLog("notificar gestor de vaga aprovada pelo gerente", () =>
+            supabase.rpc("fn_criar_notificacao", {
+              p_destinatario_id: gestorProfile.id,
+              p_tipo: "vaga_aprovada_gerente",
+              p_titulo: tituloGestor,
+              p_mensagem: mensagemGestor,
+              p_vaga_id: id,
+            })
+          );
+          await notificarComLog("enviar push de vaga aprovada pelo gerente", () =>
+            enviarPush(gestorProfile.id, { titulo: tituloGestor, mensagem: mensagemGestor, url: "/notificacoes" })
+          );
+        }
+      }
     }
   });
 

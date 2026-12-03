@@ -12,14 +12,23 @@ type TipoConfig = { tipo: TipoNotificacao; label: string; ativo: boolean };
 
 const GRUPOS: { titulo: string; tipos: TipoNotificacao[] }[] = [
   {
-    titulo: "Vagas",
+    titulo: "Vagas — Gerente e RH (substituição e aumento de quadro)",
     tipos: [
-      "vaga_pendente_aprovacao",
-      "vaga_aprovada",
-      "vaga_rejeitada",
-      "vaga_fechada",
-      "vaga_cancelada",
+      "vaga_pendente_gerente",
+      "vaga_aprovada_gerente",
+      "vaga_rejeitada_gerente",
+      "vaga_pendente_rh",
+      "vaga_aprovada_rh",
+      "vaga_rejeitada_rh",
     ],
+  },
+  {
+    titulo: "Vagas — Aumento de quadro (diretoria)",
+    tipos: ["vaga_pendente_aprovacao", "vaga_aprovada", "vaga_rejeitada"],
+  },
+  {
+    titulo: "Vagas — Encerramento",
+    tipos: ["vaga_fechada", "vaga_cancelada"],
   },
   {
     titulo: "Prazos e SLA",
