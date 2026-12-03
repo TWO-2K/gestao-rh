@@ -145,15 +145,22 @@ export const getColaboradores = unstable_cache(
 
 // Lista paginada para a tela de Cadastros (o quadro de colaboradores real
 // pode crescer para centenas de registros entre as unidades).
-export async function getColaboradoresPaginado(pagina: number, porPagina: number) {
+export async function getColaboradoresPaginado(
+  pagina: number,
+  porPagina: number,
+  busca?: string,
+) {
   const supabase = await createClient();
   const from = (pagina - 1) * porPagina;
   const to = from + porPagina - 1;
-  const { data, count, error } = await supabase
+  let query = supabase
     .from("colaboradores")
-    .select("id, nome, email, unidade_id, ativo, eh_gestor", { count: "exact" })
-    .order("nome")
-    .range(from, to);
+    .select("id, nome, email, unidade_id, ativo, eh_gestor", { count: "exact" });
+  const termo = busca?.trim().replace(/[%,]/g, "");
+  if (termo) {
+    query = query.or(`nome.ilike.%${termo}%,email.ilike.%${termo}%`);
+  }
+  const { data, count, error } = await query.order("nome").range(from, to);
   if (error) throw error;
   return { data: data ?? [], total: count ?? 0 };
 }

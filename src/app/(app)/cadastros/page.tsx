@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, cache } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/data/profile";
 import {
@@ -28,6 +28,7 @@ import { NovaUnidadeForm } from "@/components/cadastros/nova-unidade-form";
 import { UnidadeAtivoToggle } from "@/components/cadastros/unidade-ativo-switch";
 import { EditarUnidadeDialog } from "@/components/cadastros/editar-unidade-dialog";
 import { NovoColaboradorForm } from "@/components/cadastros/novo-colaborador-form";
+import { ColaboradoresFiltro } from "@/components/cadastros/colaboradores-filtro";
 import { ColaboradorAtivoToggle } from "@/components/cadastros/colaborador-ativo-switch";
 import { EditarColaboradorDialog } from "@/components/cadastros/editar-colaborador-dialog";
 import { NovoCargoForm } from "@/components/cadastros/novo-cargo-form";
@@ -65,6 +66,7 @@ export default async function CadastrosPage({
 
   const paginaCargos = paginaDaUrl(params.pagina_cargos);
   const paginaColaboradores = paginaDaUrl(params.pagina_colaboradores);
+  const buscaColaboradores = params.busca_colaboradores ?? "";
 
   return (
     <div className="flex flex-col gap-4">
@@ -75,14 +77,12 @@ export default async function CadastrosPage({
         </p>
       </div>
 
-      <Suspense
-        key={`${paginaCargos}-${paginaColaboradores}`}
-        fallback={<CadastrosConteudoSkeleton />}
-      >
+      <Suspense key={paginaCargos} fallback={<CadastrosConteudoSkeleton />}>
         <CadastrosConteudo
           podeEditar={podeEditar}
           paginaCargos={paginaCargos}
           paginaColaboradores={paginaColaboradores}
+          buscaColaboradores={buscaColaboradores}
         />
       </Suspense>
     </div>
@@ -93,17 +93,18 @@ async function CadastrosConteudo({
   podeEditar,
   paginaCargos,
   paginaColaboradores,
+  buscaColaboradores,
 }: {
   podeEditar: boolean;
   paginaCargos: number;
   paginaColaboradores: number;
+  buscaColaboradores: string;
 }) {
   const [
     unidades,
     cargosComSetores,
     { data: cargosOrdenados, total: totalCargos },
     cargoSetorMap,
-    { data: colaboradores, total: totalColaboradores },
     setores,
     horariosTrabalho,
     vagasAbertasPorSetor,
@@ -112,7 +113,6 @@ async function CadastrosConteudo({
     getCargosComSetores(),
     getCargosPaginado(paginaCargos, POR_PAGINA),
     getCargoSetorMap(),
-    getColaboradoresPaginado(paginaColaboradores, POR_PAGINA),
     getSetores(),
     getHorariosTrabalho(),
     getVagasAbertasPorSetor(),
@@ -127,7 +127,6 @@ async function CadastrosConteudo({
   }
 
   const totalPaginasCargos = Math.max(1, Math.ceil(totalCargos / POR_PAGINA));
-  const totalPaginasColaboradores = Math.max(1, Math.ceil(totalColaboradores / POR_PAGINA));
 
   return (
       <CadastrosTabs
@@ -135,7 +134,12 @@ async function CadastrosConteudo({
         setoresAction={podeEditar ? <NovoSetorForm /> : undefined}
         cargosAction={podeEditar ? <NovoCargoForm setores={setores} /> : undefined}
         horariosTrabalhoAction={podeEditar ? <NovoHorarioTrabalhoForm /> : undefined}
-        colaboradoresAction={podeEditar ? <NovoColaboradorForm unidades={unidades} /> : undefined}
+        colaboradoresAction={
+          <div className="flex flex-wrap items-center gap-2">
+            <ColaboradoresFiltro />
+            {podeEditar && <NovoColaboradorForm unidades={unidades} />}
+          </div>
+        }
         unidadesContent={
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {unidades.map((u) => (
@@ -301,89 +305,192 @@ async function CadastrosConteudo({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {colaboradores.map((f) => (
-                    <TableRow key={f.id}>
-                      <TableCell className="font-medium">{f.nome}</TableCell>
-                      <TableCell>{f.email ?? "—"}</TableCell>
-                      <TableCell>
-                        {f.unidade_id ? unidadeNomePorId.get(f.unidade_id) ?? "—" : "—"}
-                      </TableCell>
-                      <TableCell>
-                        {f.eh_gestor ? <Badge variant="outline">Gestor</Badge> : "—"}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={f.ativo ? "default" : "secondary"}>
-                          {f.ativo ? "Ativo" : "Inativo"}
-                        </Badge>
-                      </TableCell>
-                      {podeEditar && (
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <EditarColaboradorDialog
-                              id={f.id}
-                              nome={f.nome}
-                              email={f.email}
-                              unidadeId={f.unidade_id}
-                              ehGestor={f.eh_gestor}
-                              unidades={unidades}
-                            />
-                            <ColaboradorAtivoToggle id={f.id} ativo={f.ativo} />
-                          </div>
-                        </TableCell>
-                      )}
-                    </TableRow>
-                  ))}
+                  <Suspense
+                    key={`${paginaColaboradores}-${buscaColaboradores}`}
+                    fallback={<ColaboradoresLinhasSkeleton podeEditar={podeEditar} />}
+                  >
+                    <ColaboradoresLinhas
+                      podeEditar={podeEditar}
+                      unidades={unidades}
+                      pagina={paginaColaboradores}
+                      busca={buscaColaboradores}
+                    />
+                  </Suspense>
                 </TableBody>
               </Table>
             </div>
 
             <div className="flex flex-col gap-3 sm:hidden">
-              {colaboradores.map((f) => (
-                <Card key={f.id}>
-                  <CardContent className="flex flex-col gap-3 py-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex flex-col gap-0.5">
-                        <p className="font-medium">{f.nome}</p>
-                        <p className="text-xs text-muted-foreground">{f.email ?? "—"}</p>
-                      </div>
-                      <Badge variant={f.ativo ? "default" : "secondary"}>
-                        {f.ativo ? "Ativo" : "Inativo"}
-                      </Badge>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                      <span>
-                        {f.unidade_id ? unidadeNomePorId.get(f.unidade_id) ?? "—" : "—"}
-                      </span>
-                      {f.eh_gestor && <Badge variant="outline">Gestor</Badge>}
-                    </div>
-                    {podeEditar && (
-                      <div className="flex items-center gap-2">
-                        <EditarColaboradorDialog
-                          id={f.id}
-                          nome={f.nome}
-                          email={f.email}
-                          unidadeId={f.unidade_id}
-                          ehGestor={f.eh_gestor}
-                          unidades={unidades}
-                        />
-                        <ColaboradorAtivoToggle id={f.id} ativo={f.ativo} />
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-
-            <div className="px-4">
-              <PaginationControls
-                paginaAtual={paginaColaboradores}
-                totalPaginas={totalPaginasColaboradores}
-                paramName="pagina_colaboradores"
-              />
+              <Suspense
+                key={`${paginaColaboradores}-${buscaColaboradores}-mobile`}
+                fallback={<ColaboradoresCardsSkeleton />}
+              >
+                <ColaboradoresCards
+                  podeEditar={podeEditar}
+                  unidades={unidades}
+                  pagina={paginaColaboradores}
+                  busca={buscaColaboradores}
+                />
+              </Suspense>
             </div>
           </div>
         }
       />
+  );
+}
+
+const buscarColaboradoresPagina = cache((pagina: number, busca: string) =>
+  getColaboradoresPaginado(pagina, POR_PAGINA, busca),
+);
+
+async function ColaboradoresLinhas({
+  podeEditar,
+  unidades,
+  pagina,
+  busca,
+}: {
+  podeEditar: boolean;
+  unidades: { id: string; nome: string }[];
+  pagina: number;
+  busca: string;
+}) {
+  const { data: colaboradores, total: totalColaboradores } = await buscarColaboradoresPagina(
+    pagina,
+    busca,
+  );
+  const unidadeNomePorId = new Map(unidades.map((u) => [u.id, u.nome]));
+  const totalPaginasColaboradores = Math.max(1, Math.ceil(totalColaboradores / POR_PAGINA));
+
+  return (
+    <>
+      {colaboradores.map((f) => (
+        <TableRow key={f.id}>
+          <TableCell className="font-medium">{f.nome}</TableCell>
+          <TableCell>{f.email ?? "—"}</TableCell>
+          <TableCell>{f.unidade_id ? unidadeNomePorId.get(f.unidade_id) ?? "—" : "—"}</TableCell>
+          <TableCell>{f.eh_gestor ? <Badge variant="outline">Gestor</Badge> : "—"}</TableCell>
+          <TableCell>
+            <Badge variant={f.ativo ? "default" : "secondary"}>
+              {f.ativo ? "Ativo" : "Inativo"}
+            </Badge>
+          </TableCell>
+          {podeEditar && (
+            <TableCell>
+              <div className="flex items-center gap-2">
+                <EditarColaboradorDialog
+                  id={f.id}
+                  nome={f.nome}
+                  email={f.email}
+                  unidadeId={f.unidade_id}
+                  ehGestor={f.eh_gestor}
+                  unidades={unidades}
+                />
+                <ColaboradorAtivoToggle id={f.id} ativo={f.ativo} />
+              </div>
+            </TableCell>
+          )}
+        </TableRow>
+      ))}
+      <TableRow className="hover:bg-transparent">
+        <TableCell colSpan={podeEditar ? 6 : 5} className="p-0">
+          <div className="px-4 py-2">
+            <PaginationControls
+              paginaAtual={pagina}
+              totalPaginas={totalPaginasColaboradores}
+              paramName="pagina_colaboradores"
+            />
+          </div>
+        </TableCell>
+      </TableRow>
+    </>
+  );
+}
+
+function ColaboradoresLinhasSkeleton({ podeEditar }: { podeEditar: boolean }) {
+  return (
+    <>
+      {Array.from({ length: 6 }).map((_, i) => (
+        <TableRow key={i} className="hover:bg-transparent">
+          <TableCell colSpan={podeEditar ? 6 : 5} className="py-2">
+            <Skeleton className="h-8 w-full" />
+          </TableCell>
+        </TableRow>
+      ))}
+    </>
+  );
+}
+
+async function ColaboradoresCards({
+  podeEditar,
+  unidades,
+  pagina,
+  busca,
+}: {
+  podeEditar: boolean;
+  unidades: { id: string; nome: string }[];
+  pagina: number;
+  busca: string;
+}) {
+  const { data: colaboradores, total: totalColaboradores } = await buscarColaboradoresPagina(
+    pagina,
+    busca,
+  );
+  const unidadeNomePorId = new Map(unidades.map((u) => [u.id, u.nome]));
+  const totalPaginasColaboradores = Math.max(1, Math.ceil(totalColaboradores / POR_PAGINA));
+
+  return (
+    <>
+      {colaboradores.map((f) => (
+        <Card key={f.id}>
+          <CardContent className="flex flex-col gap-3 py-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex flex-col gap-0.5">
+                <p className="font-medium">{f.nome}</p>
+                <p className="text-xs text-muted-foreground">{f.email ?? "—"}</p>
+              </div>
+              <Badge variant={f.ativo ? "default" : "secondary"}>
+                {f.ativo ? "Ativo" : "Inativo"}
+              </Badge>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <span>{f.unidade_id ? unidadeNomePorId.get(f.unidade_id) ?? "—" : "—"}</span>
+              {f.eh_gestor && <Badge variant="outline">Gestor</Badge>}
+            </div>
+            {podeEditar && (
+              <div className="flex items-center gap-2">
+                <EditarColaboradorDialog
+                  id={f.id}
+                  nome={f.nome}
+                  email={f.email}
+                  unidadeId={f.unidade_id}
+                  ehGestor={f.eh_gestor}
+                  unidades={unidades}
+                />
+                <ColaboradorAtivoToggle id={f.id} ativo={f.ativo} />
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ))}
+
+      <div className="px-4">
+        <PaginationControls
+          paginaAtual={pagina}
+          totalPaginas={totalPaginasColaboradores}
+          paramName="pagina_colaboradores"
+        />
+      </div>
+    </>
+  );
+}
+
+function ColaboradoresCardsSkeleton() {
+  return (
+    <>
+      {Array.from({ length: 4 }).map((_, i) => (
+        <Skeleton key={i} className="h-24 w-full" />
+      ))}
+    </>
   );
 }
 

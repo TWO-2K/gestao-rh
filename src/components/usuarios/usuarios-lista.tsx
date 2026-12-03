@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptimistic } from "react";
+import { useOptimistic, useState } from "react";
 import {
   Table,
   TableBody,
@@ -10,6 +10,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { PAPEL_BADGE_VARIANT, PAPEL_LABEL } from "@/lib/constants";
 import type { PapelUsuario } from "@/types/database";
@@ -52,6 +53,7 @@ export function UsuariosLista({
     usuariosIniciais,
     (state, novo: Usuario) => [...state, novo]
   );
+  const [busca, setBusca] = useState("");
 
   const colaboradorIdsPromovidos = new Set(
     usuarios.map((u) => u.colaborador_id).filter((id): id is string => !!id)
@@ -60,9 +62,23 @@ export function UsuariosLista({
     (f) => !colaboradorIdsPromovidos.has(f.id)
   );
 
+  const termo = busca.trim().toLowerCase();
+  const usuariosFiltrados = termo
+    ? usuarios.filter(
+        (u) =>
+          u.nome.toLowerCase().includes(termo) || u.email.toLowerCase().includes(termo)
+      )
+    : usuarios;
+
   return (
     <>
-      <div className="flex justify-end">
+      <div className="flex items-center justify-between gap-2">
+        <Input
+          placeholder="Buscar por nome ou e-mail..."
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          className="w-full rounded-md shadow-sm sm:w-80"
+        />
         {isAdmin && (
           <NovoUsuarioForm
             unidades={unidades}
@@ -86,7 +102,7 @@ export function UsuariosLista({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {usuarios.map((u) => (
+            {usuariosFiltrados.map((u) => (
               <TableRow key={u.id} className={u.id.startsWith("otimista-") ? "opacity-60" : undefined}>
                 <TableCell className="font-medium">{u.nome}</TableCell>
                 <TableCell>{u.email}</TableCell>
