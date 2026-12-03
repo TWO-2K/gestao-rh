@@ -27,6 +27,11 @@ import Link from "next/link";
 import type { MotivoVaga, SituacaoVaga } from "@/types/database";
 import { cn } from "@/lib/utils";
 
+// Server Actions desta página disparam push para vários destinatários de
+// uma vez (ex.: aprovarVagaGerente notifica gestor + coordenador_rh); o
+// default da Vercel (10s no plano Hobby) pode cortar o envio no meio.
+export const maxDuration = 30;
+
 const POR_PAGINA = 20;
 
 export default async function VagasPage({

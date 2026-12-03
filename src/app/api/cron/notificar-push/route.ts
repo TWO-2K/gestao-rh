@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { enviarPush } from "@/lib/push";
 
+export const maxDuration = 30;
+
 /**
  * Chamado só pelo trigger fn_notificar_push_notificacao (pg_net, via
  * supabase/migrations/20261125000006_notificacao_push_webhook.sql) quando o

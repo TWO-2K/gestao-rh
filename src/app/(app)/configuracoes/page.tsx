@@ -2,9 +2,10 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/data/profile";
 import { getAppConfig, getUsuariosComPushAtivo } from "@/lib/data/config";
-import { getConfigTiposNotificacao } from "@/lib/data/notificacoes";
+import { getConfigTiposNotificacao, getPushEntregas } from "@/lib/data/notificacoes";
 import { LogoConfigCard } from "@/components/configuracoes/logo-config-card";
 import { PushUsuariosCard } from "@/components/configuracoes/push-usuarios-card";
+import { PushEntregasCard } from "@/components/configuracoes/push-entregas-card";
 import { NotificacaoTiposCard } from "@/components/configuracoes/notificacao-tipos-card";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -31,10 +32,11 @@ export default async function ConfiguracoesPage() {
 }
 
 async function ConfiguracoesConteudo() {
-  const [{ logoUrl }, usuariosComPush, tiposNotificacao] = await Promise.all([
+  const [{ logoUrl }, usuariosComPush, tiposNotificacao, pushEntregas] = await Promise.all([
     getAppConfig(),
     getUsuariosComPushAtivo(),
     getConfigTiposNotificacao(),
+    getPushEntregas(),
   ]);
 
   return (
@@ -51,6 +53,7 @@ async function ConfiguracoesConteudo() {
         <div className="grid gap-4 md:grid-cols-2">
           <NotificacaoTiposCard tipos={tiposNotificacao} />
           <PushUsuariosCard usuarios={usuariosComPush} />
+          <PushEntregasCard entregas={pushEntregas} />
         </div>
       </div>
     </>
@@ -67,6 +70,7 @@ function ConfiguracoesConteudoSkeleton() {
       <div className="flex flex-col gap-3">
         <Skeleton className="h-4 w-28" />
         <div className="grid gap-4 md:grid-cols-2">
+          <Skeleton className="h-48 w-full" />
           <Skeleton className="h-48 w-full" />
           <Skeleton className="h-48 w-full" />
         </div>
