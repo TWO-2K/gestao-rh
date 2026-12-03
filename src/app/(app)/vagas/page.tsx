@@ -133,32 +133,32 @@ export default async function VagasPage({
           ) : (
             <>
               <ExportarVagas filtro={filtro} />
-              {!isDiretoria && !isCoordenadorRH && !isGerente && (
-                <>
-                  <Button
-                    variant="outline"
-                    nativeButton={false}
-                    className="w-full sm:w-auto"
-                    render={<Link href="/vagas/importar" />}
-                  >
-                    <Upload className="size-4" />
-                    Importar planilha
-                  </Button>
-                  <VagaSheet
-                    unidades={unidades}
-                    cargos={cargos}
-                    setores={setores}
-                    horariosTrabalho={horariosTrabalho}
-                    colaboradores={colaboradores}
-                    cargoSetorMap={cargoSetorMap}
-                    trigger={
-                      <Button className="col-span-2 w-full sm:w-auto">
-                        <Plus className="size-4" />
-                        Nova vaga
-                      </Button>
-                    }
-                  />
-                </>
+              {!isDiretoria && !isGerente && !isCoordenadorRH && (
+                <Button
+                  variant="outline"
+                  nativeButton={false}
+                  className="w-full sm:w-auto"
+                  render={<Link href="/vagas/importar" />}
+                >
+                  <Upload className="size-4" />
+                  Importar planilha
+                </Button>
+              )}
+              {!isDiretoria && !isGerente && (
+                <VagaSheet
+                  unidades={unidades}
+                  cargos={cargos}
+                  setores={setores}
+                  horariosTrabalho={horariosTrabalho}
+                  colaboradores={colaboradores}
+                  cargoSetorMap={cargoSetorMap}
+                  trigger={
+                    <Button className="col-span-2 w-full sm:w-auto">
+                      <Plus className="size-4" />
+                      Nova vaga
+                    </Button>
+                  }
+                />
               )}
             </>
           )}

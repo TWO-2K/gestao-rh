@@ -13,9 +13,13 @@ export async function criarVaga(values: VagaFormValues) {
   const data = parsed.data;
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const usuarioAtual = await obterUsuarioEPapel(supabase);
+
+  // RH abre a vaga só para disparar o processo de recrutamento; ela não é dele,
+  // então fica sem recrutador_id para o primeiro recrutador que abrir assumir
+  // (mesmo fluxo de auto-assunção usado em atualizarVaga).
+  const recrutadorId =
+    usuarioAtual?.papel === "coordenador_rh" ? null : usuarioAtual?.userId ?? null;
 
   const { error } = await supabase.from("vagas").insert({
     unidade_id: data.unidade_id,
@@ -33,7 +37,7 @@ export async function criarVaga(values: VagaFormValues) {
     data_fechamento: emptyToNull(data.data_fechamento),
     data_admissao: emptyToNull(data.data_admissao),
     observacoes: emptyToNull(data.observacoes),
-    recrutador_id: user?.id ?? null,
+    recrutador_id: recrutadorId,
     situacao: "em_aberto",
   });
 
