@@ -1,8 +1,7 @@
 export const MARCA = {
   nome: "+B Mais Barato",
   grupo: "Grupo +B",
-  logoSupermercado: "/brand/mais-barato-logo.png",
-  logoFarma: "/brand/mais-farma-logo.png",
+  logoPadrao: "/brand/logo-padrao.svg",
 };
 
 export const MOTIVO_VAGA_LABEL: Record<string, string> = {

@@ -2,9 +2,9 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ImageUp } from "lucide-react";
+import { ImageUp, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { definirLogo } from "@/lib/actions/config";
+import { definirLogo, removerLogo } from "@/lib/actions/config";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -60,6 +60,7 @@ export function LogoConfigCard({ logoUrl }: { logoUrl: string | null }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [enviando, setEnviando] = useState(false);
+  const [removendo, setRemovendo] = useState(false);
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -88,6 +89,19 @@ export function LogoConfigCard({ logoUrl }: { logoUrl: string | null }) {
     router.refresh();
   }
 
+  async function handleRemover() {
+    setRemovendo(true);
+    const result = await removerLogo();
+    setRemovendo(false);
+
+    if (result.error) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success("Logo removido, voltando ao padrão");
+    router.refresh();
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -112,16 +126,30 @@ export function LogoConfigCard({ logoUrl }: { logoUrl: string | null }) {
           className="hidden"
           onChange={handleFileChange}
         />
-        <Button
-          type="button"
-          variant="outline"
-          className="w-fit"
-          disabled={enviando}
-          onClick={() => inputRef.current?.click()}
-        >
-          <ImageUp className="size-4" />
-          {enviando ? "Enviando..." : "Trocar logo"}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="w-fit"
+            disabled={enviando || removendo}
+            onClick={() => inputRef.current?.click()}
+          >
+            <ImageUp className="size-4" />
+            {enviando ? "Enviando..." : "Trocar logo"}
+          </Button>
+          {logoUrl && (
+            <Button
+              type="button"
+              variant="outline"
+              className="w-fit text-destructive hover:text-destructive"
+              disabled={enviando || removendo}
+              onClick={handleRemover}
+            >
+              <Trash2 className="size-4" />
+              {removendo ? "Removendo..." : "Remover logo"}
+            </Button>
+          )}
+        </div>
         <p className="text-xs text-muted-foreground">
           PNG, JPG, SVG ou WEBP, até 1 MB. Imagens maiores que 512x512px são redimensionadas
           automaticamente.

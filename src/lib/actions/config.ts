@@ -60,3 +60,36 @@ export async function definirLogo(formData: FormData) {
   revalidatePath("/", "layout");
   return { error: null };
 }
+
+export async function removerLogo() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Não autenticado" };
+
+  const { data: profile } = await supabase.from("profiles").select("papel").eq("id", user.id).single();
+  if (profile?.papel !== "admin") {
+    return { error: "Apenas administradores podem alterar o logo." };
+  }
+
+  const { data: atual } = await supabase.from("app_config").select("logo_path").eq("id", true).single();
+  const caminhoAnterior = atual?.logo_path ?? null;
+  if (!caminhoAnterior) {
+    return { error: null };
+  }
+
+  const { error: updateError } = await supabase
+    .from("app_config")
+    .update({ logo_path: null, logo_atualizado_por: user.id, logo_atualizado_em: new Date().toISOString() })
+    .eq("id", true);
+  if (updateError) {
+    console.error("removerLogo: falha ao atualizar configuração", updateError);
+    return { error: updateError.message };
+  }
+
+  await supabase.storage.from(LOGO_BUCKET).remove([caminhoAnterior]);
+
+  revalidatePath("/", "layout");
+  return { error: null };
+}

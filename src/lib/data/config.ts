@@ -15,7 +15,7 @@ export async function getLogoUrl() {
   const supabase = await createClient();
   const logoPath = await getLogoPath();
 
-  if (!logoPath) return MARCA.logoSupermercado;
+  if (!logoPath) return MARCA.logoPadrao;
 
   return supabase.storage.from(LOGO_BUCKET).getPublicUrl(logoPath).data.publicUrl;
 }

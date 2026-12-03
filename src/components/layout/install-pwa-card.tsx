@@ -60,7 +60,7 @@ export function InstallPwaCard() {
         <div className="flex items-center gap-2.5">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10">
             <Image
-              src="/brand/mais-barato-logo.png"
+              src="/brand/logo-padrao.svg"
               alt=""
               width={20}
               height={20}
