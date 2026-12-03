@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/data/profile";
-import { getVagas, type VagasFiltro } from "@/lib/data/vagas";
+import { getVagaPorId, getVagas, type VagasFiltro } from "@/lib/data/vagas";
 import {
   getCargoSetorMap,
   getCargos,
@@ -55,6 +55,9 @@ export default async function VagasPage({
 
   const paginaParam = Number.parseInt(params.pagina ?? "1", 10);
   const pagina = Number.isFinite(paginaParam) && paginaParam > 0 ? paginaParam : 1;
+
+  const vagaFocoId = params.vaga;
+  const vagaFoco = vagaFocoId ? await getVagaPorId(vagaFocoId) : null;
 
   const filtro = {
     unidade_id: params.unidade_id,
@@ -199,6 +202,8 @@ export default async function VagasPage({
           colaboradores={colaboradores}
           cargoSetorMap={cargoSetorMap}
           unidadesGerente={unidadesGerente}
+          vagaFocoId={vagaFocoId}
+          vagaFoco={vagaFoco}
         />
       </Suspense>
     </div>
@@ -221,6 +226,8 @@ async function VagasConteudo({
   colaboradores,
   cargoSetorMap,
   unidadesGerente,
+  vagaFocoId,
+  vagaFoco,
 }: {
   filtro: VagasFiltro;
   pagina: number;
@@ -237,6 +244,8 @@ async function VagasConteudo({
   colaboradores: Awaited<ReturnType<typeof getColaboradores>>;
   cargoSetorMap: Awaited<ReturnType<typeof getCargoSetorMap>>;
   unidadesGerente: Awaited<ReturnType<typeof getUnidadesDoProfile>>;
+  vagaFocoId?: string;
+  vagaFoco: Awaited<ReturnType<typeof getVagaPorId>>;
 }) {
   const { vagas, total } = await getVagas(
     filtro,
@@ -264,6 +273,8 @@ async function VagasConteudo({
             somenteLeitura={somenteLeitura}
             currentUserId={currentUserId}
             unidadesGerente={unidadesGerente}
+            vagaFocoId={vagaFocoId}
+            vagaFoco={vagaFoco}
           />
         </div>
       ) : (
@@ -282,6 +293,8 @@ async function VagasConteudo({
             isCoordenadorRH={isCoordenadorRH}
             currentUserId={currentUserId}
             unidadesGerente={unidadesGerente}
+            vagaFocoId={vagaFocoId}
+            vagaFoco={vagaFoco}
           />
           <PaginationControls paginaAtual={pagina} totalPaginas={totalPaginas} />
         </>

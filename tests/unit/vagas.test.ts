@@ -683,7 +683,8 @@ describe("atualizarMinhaSolicitacao", () => {
   it("atualiza com sucesso enquanto ainda não foi tratada pelo RH", async () => {
     const mock = createSupabaseMock();
     serverMock.createClient.mockResolvedValue(mock.supabase);
-    mock.queueResult({ data: { id: "vaga-1" } });
+    mock.queueResult({ data: { unidade_id: UNIDADE_ID, numero: 1, situacao: "em_aberto" } }); // vagaAnterior
+    mock.queueResult({ data: { id: "vaga-1", numero: 1, cargos: { nome: "Cargo Teste" } } }); // atualizada
 
     const result = await atualizarMinhaSolicitacao("vaga-1", valoresSolicitacao("substituicao"));
 

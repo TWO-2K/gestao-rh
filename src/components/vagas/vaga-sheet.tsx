@@ -71,6 +71,20 @@ type ColaboradorOpcao = {
   eh_gestor: boolean;
 };
 type Mode = "view" | "edit" | "create";
+function WhatsAppIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      fill="currentColor"
+      className={className}
+      aria-hidden="true"
+      shapeRendering="geometricPrecision"
+    >
+      <path d="M16.004 3C9.096 3 3.5 8.596 3.5 15.504c0 2.49.73 4.806 1.986 6.75L3 29l6.9-2.436a12.46 12.46 0 0 0 6.104 1.596h.005C22.917 28.16 28.5 22.564 28.5 15.656 28.5 8.748 22.912 3 16.004 3zm0 22.86h-.004a10.36 10.36 0 0 1-5.282-1.447l-.379-.225-3.924 1.386 1.398-3.823-.247-.393a10.32 10.32 0 0 1-1.596-5.513c0-5.706 4.646-10.352 10.356-10.352 2.766 0 5.364 1.078 7.32 3.036a10.28 10.28 0 0 1 3.03 7.328c0 5.706-4.645 10.353-10.672 10.353zm5.886-7.754c-.322-.161-1.906-.941-2.202-1.049-.295-.108-.51-.161-.725.161-.215.322-.833 1.048-1.021 1.263-.188.215-.376.242-.698.081-.322-.161-1.36-.501-2.59-1.598-.957-.854-1.603-1.909-1.791-2.231-.188-.322-.02-.496.141-.656.145-.145.322-.376.483-.564.161-.188.215-.322.322-.537.107-.215.054-.403-.027-.564-.08-.161-.725-1.747-.993-2.392-.262-.63-.528-.545-.725-.555-.188-.01-.403-.012-.618-.012s-.564.08-.86.403c-.295.322-1.127 1.102-1.127 2.688 0 1.586 1.154 3.118 1.315 3.333.161.215 2.272 3.469 5.503 4.864.769.332 1.369.53 1.837.679.772.246 1.474.211 2.03.128.619-.092 1.906-.78 2.174-1.533.268-.753.268-1.398.188-1.533-.08-.134-.295-.215-.618-.376z" />
+    </svg>
+  );
+}
+
 function formatarData(data: string | null) {
   if (!data) return "—";
   return new Date(data + "T00:00:00").toLocaleDateString("pt-BR");
@@ -302,6 +316,34 @@ export function VagaSheet({
     setOpen(nextOpen);
   }
 
+  function compartilharWhatsApp() {
+    if (!vaga) return;
+    const linhas = [
+      `*Vaga Nº ${vaga.numero}*`,
+      `${vaga.cargo_nome} · ${vaga.unidade_nome}`,
+      `Setor: ${vaga.setor_nome}`,
+      `Situação: ${SITUACAO_VAGA_LABEL[vaga.situacao]}`,
+      `Motivo: ${MOTIVO_VAGA_LABEL[vaga.motivo]}`,
+      `Gestor solicitante: ${vaga.gestor_nome}`,
+    ];
+    if (vaga.recrutador_nome) {
+      linhas.push(`Recrutador: ${vaga.recrutador_nome}`);
+    }
+    linhas.push(`Abertura: ${formatarData(vaga.data_abertura)}`);
+    if (vaga.previsao_fechamento) {
+      linhas.push(`Previsão de fechamento: ${formatarData(vaga.previsao_fechamento)}`);
+    }
+    if (vaga.status_sla) {
+      linhas.push(`SLA: ${STATUS_SLA_LABEL[vaga.status_sla]}`);
+    }
+    if (vaga.candidato_aprovado) {
+      linhas.push(`Candidato aprovado: ${vaga.candidato_aprovado}`);
+    }
+    linhas.push("", `${window.location.origin}/vagas?vaga=${vaga.id}`);
+    const url = `https://wa.me/?text=${encodeURIComponent(linhas.join("\n"))}`;
+    window.open(url, "_blank");
+  }
+
   return (
     <>
       <AlertDialog open={confirmarFechar} onOpenChange={setConfirmarFechar}>
@@ -330,6 +372,17 @@ export function VagaSheet({
         <SheetHeader className="gap-2 px-6 pt-5 pb-2">
           <div className="flex flex-wrap items-center gap-2">
             <SheetTitle className="text-lg">{titulo}</SheetTitle>
+            {mode === "view" && vaga && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="size-7 text-[#25D366] hover:bg-[#25D366]/10 hover:text-[#25D366]"
+                title="Compartilhar no WhatsApp"
+                onClick={compartilharWhatsApp}
+              >
+                <WhatsAppIcon className="size-4" />
+              </Button>
+            )}
             {mode === "view" && vaga && (
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge

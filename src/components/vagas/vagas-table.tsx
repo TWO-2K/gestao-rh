@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
 import {
   Table,
   TableBody,
@@ -51,6 +53,8 @@ export function VagasTable({
   isCoordenadorRH = false,
   currentUserId,
   unidadesGerente = [],
+  vagaFocoId,
+  vagaFoco,
 }: {
   vagas: VagaDetalhada[];
   unidades: Opcao[];
@@ -65,28 +69,59 @@ export function VagasTable({
   isCoordenadorRH?: boolean;
   currentUserId?: string;
   unidadesGerente?: string[];
+  vagaFocoId?: string;
+  vagaFoco?: VagaDetalhada | null;
 }) {
-  const [vagaSelecionada, setVagaSelecionada] = useState<VagaDetalhada | null>(null);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [vagaSelecionadaId, setVagaSelecionadaId] = useState<string | null>(null);
   const [modo, setModo] = useState<Mode>("view");
   const [sheetAberto, setSheetAberto] = useState(false);
-  const [vagaParaEditar, setVagaParaEditar] = useState<VagaDetalhada | null>(null);
+  const [vagaParaEditarId, setVagaParaEditarId] = useState<string | null>(null);
   const [editarAberto, setEditarAberto] = useState(false);
 
+  // Deriva a vaga selecionada sempre da lista viva (em vez de um snapshot
+  // congelado no clique), para refletir updates em tempo real enquanto o
+  // sheet está aberto.
+  const vagaSelecionada = useMemo(
+    () =>
+      vagas.find((v) => v.id === vagaSelecionadaId) ??
+      (vagaFoco && vagaFoco.id === vagaSelecionadaId ? vagaFoco : null),
+    [vagas, vagaSelecionadaId, vagaFoco],
+  );
+  const vagaParaEditar = useMemo(
+    () => vagas.find((v) => v.id === vagaParaEditarId) ?? null,
+    [vagas, vagaParaEditarId],
+  );
+
   function abrir(vaga: VagaDetalhada, mode: Mode) {
-    setVagaSelecionada(vaga);
+    setVagaSelecionadaId(vaga.id);
     setModo(somenteLeitura ? "view" : mode);
     setSheetAberto(true);
   }
 
+  useEffect(() => {
+    if (!vagaFocoId) return;
+    if (vagaFoco) {
+      abrir(vagaFoco, "view");
+    } else {
+      toast.error("Vaga não encontrada ou você não tem acesso a ela.");
+    }
+    const novosParams = new URLSearchParams(searchParams.toString());
+    novosParams.delete("vaga");
+    router.replace(`?${novosParams.toString()}`, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vagaFocoId]);
+
   function abrirEdicaoGestor(vaga: VagaDetalhada) {
-    setVagaParaEditar(vaga);
+    setVagaParaEditarId(vaga.id);
     setEditarAberto(true);
   }
 
   function fecharEdicaoGestor(open: boolean) {
     setEditarAberto(open);
-    if (!open && vagaParaEditar) {
-      setVagaSelecionada(vagaParaEditar);
+    if (!open && vagaParaEditarId) {
+      setVagaSelecionadaId(vagaParaEditarId);
       setModo("view");
       setSheetAberto(true);
     }
@@ -96,6 +131,24 @@ export function VagasTable({
     return (
       <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
         Nenhuma vaga encontrada com os filtros atuais.
+        <VagaSheet
+          vaga={vagaSelecionada}
+          mode={modo}
+          unidades={unidades}
+          cargos={cargos}
+          setores={setores}
+          horariosTrabalho={horariosTrabalho}
+          colaboradores={colaboradores}
+          cargoSetorMap={cargoSetorMap}
+          open={sheetAberto}
+          onOpenChange={setSheetAberto}
+          somenteLeitura={somenteLeitura}
+          isGestor={isGestor}
+          isAdmin={isAdmin}
+          isGerenteDaUnidade={!!vagaSelecionada && unidadesGerente.includes(vagaSelecionada.unidade_id)}
+          isCoordenadorRH={isCoordenadorRH}
+          currentUserId={currentUserId}
+        />
       </div>
     );
   }

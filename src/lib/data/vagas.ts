@@ -117,6 +117,17 @@ export async function getVagas(
   return { vagas: (data ?? []) as VagaDetalhada[], total: count ?? 0 };
 }
 
+export async function getVagaPorId(id: string): Promise<VagaDetalhada | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("vagas_detalhada")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as VagaDetalhada | null) ?? null;
+}
+
 export async function getVagasParaExportar(filtro: VagasFiltro = {}) {
   const supabase = await createClient();
   let query = supabase
