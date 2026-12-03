@@ -62,7 +62,7 @@ export default async function AppLayout({
         </main>
         <MobileBottomNav papel={profile.papel} />
       </SidebarInset>
-      <InstallPwaCard />
+      <InstallPwaCard logoUrl={logoUrl} />
     </SidebarProvider>
   );
 }

@@ -1,5 +1,5 @@
 const STATIC_CACHE = "gestao-rh-static-v1";
-const STATIC_ASSETS = ["/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png"];
+const STATIC_ASSETS = ["/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(STATIC_CACHE).then((cache) => cache.addAll(STATIC_ASSETS)));
@@ -26,8 +26,7 @@ self.addEventListener("fetch", (event) => {
     url.origin === self.location.origin &&
     (url.pathname.startsWith("/_next/static/") ||
       url.pathname.startsWith("/icons/") ||
-      url.pathname.startsWith("/brand/") ||
-      url.pathname === "/manifest.json");
+      url.pathname.startsWith("/brand/"));
 
   if (!isStaticAsset) return;
 
@@ -45,14 +44,22 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   if (!event.data) return;
 
-  const payload = event.data.json();
+  let payload;
+  try {
+    payload = event.data.json();
+  } catch (err) {
+    console.error("sw.js: payload de push não é JSON válido", err);
+    return;
+  }
+
   const url = payload.url || "/notificacoes";
+  const icone = payload.icone || "/icons/icon-192.png";
 
   event.waitUntil(
     self.registration.showNotification(payload.titulo, {
       body: payload.mensagem,
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      icon: icone,
+      badge: icone,
       data: { url },
     })
   );

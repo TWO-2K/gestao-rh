@@ -18,7 +18,7 @@ import { useInstallPrompt } from "@/hooks/use-install-prompt";
 const DISMISS_KEY = "pwa-install-card-dismissed-em";
 const DISMISS_DIAS = 7;
 
-export function InstallPwaCard() {
+export function InstallPwaCard({ logoUrl }: { logoUrl: string }) {
   const { podeInstalar, instalar } = useInstallPrompt();
   const [visivel, setVisivel] = useState(false);
   const [instalando, setInstalando] = useState(false);
@@ -60,7 +60,7 @@ export function InstallPwaCard() {
         <div className="flex items-center gap-2.5">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10">
             <Image
-              src="/brand/logo-padrao.svg"
+              src={logoUrl}
               alt=""
               width={20}
               height={20}

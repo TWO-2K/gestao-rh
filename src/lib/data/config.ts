@@ -5,30 +5,44 @@ import { MARCA } from "@/lib/constants";
 
 const LOGO_BUCKET = "branding";
 
-const getLogoPath = cache(async () => {
+const getLogoConfig = cache(async () => {
   const supabase = await createClient();
-  const { data } = await supabase.from("app_config").select("logo_path").eq("id", true).single();
-  return data?.logo_path ?? null;
+  const { data } = await supabase
+    .from("app_config")
+    .select("logo_path, logo_maskable_path")
+    .eq("id", true)
+    .single();
+  return { logoPath: data?.logo_path ?? null, logoMaskablePath: data?.logo_maskable_path ?? null };
 });
 
 export async function getLogoUrl() {
   const supabase = await createClient();
-  const logoPath = await getLogoPath();
+  const { logoPath } = await getLogoConfig();
 
   if (!logoPath) return MARCA.logoPadrao;
 
   return supabase.storage.from(LOGO_BUCKET).getPublicUrl(logoPath).data.publicUrl;
 }
 
+export async function getLogoUrlAdmin(admin: ReturnType<typeof createAdminClient>) {
+  const { data } = await admin.from("app_config").select("logo_path").eq("id", true).single();
+  const logoPath = data?.logo_path ?? null;
+  if (!logoPath) return null;
+  return admin.storage.from(LOGO_BUCKET).getPublicUrl(logoPath).data.publicUrl;
+}
+
 export async function getAppConfig() {
   const supabase = await createClient();
-  const logoPath = await getLogoPath();
+  const { logoPath, logoMaskablePath } = await getLogoConfig();
 
   const logoUrl = logoPath
     ? supabase.storage.from(LOGO_BUCKET).getPublicUrl(logoPath).data.publicUrl
     : null;
+  const logoMaskableUrl = logoMaskablePath
+    ? supabase.storage.from(LOGO_BUCKET).getPublicUrl(logoMaskablePath).data.publicUrl
+    : null;
 
-  return { logoUrl };
+  return { logoUrl, logoMaskableUrl };
 }
 
 export async function getUsuariosComPushAtivo() {

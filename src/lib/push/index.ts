@@ -1,5 +1,6 @@
 import { setVapidDetails, sendNotification } from "web-push";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getLogoUrlAdmin } from "@/lib/data/config";
 import type { PapelUsuario } from "@/types/database";
 
 let configurado = false;
@@ -18,7 +19,7 @@ function garantirConfiguracao() {
 async function enviarParaSubscriptions(
   admin: ReturnType<typeof createAdminClient>,
   subscriptions: { id: string; endpoint: string; p256dh: string; auth: string }[],
-  payload: { titulo: string; mensagem: string; url?: string }
+  payload: { titulo: string; mensagem: string; url?: string; icone?: string | null }
 ) {
   const body = JSON.stringify(payload);
   let sucesso = 0;
@@ -74,7 +75,7 @@ async function registrarEntrega(
 async function enviarEregistrar(
   admin: ReturnType<typeof createAdminClient>,
   destinatarioId: string,
-  payload: { titulo: string; mensagem: string; url?: string }
+  payload: { titulo: string; mensagem: string; url?: string; icone?: string | null }
 ) {
   const { data: subscriptions } = await admin
     .from("push_subscriptions")
@@ -139,7 +140,8 @@ export async function enviarPush(
     return;
   }
 
-  await enviarEregistrar(admin, destinatarioId, payload);
+  const icone = await getLogoUrlAdmin(admin);
+  await enviarEregistrar(admin, destinatarioId, { ...payload, icone });
 }
 
 /**
@@ -173,5 +175,6 @@ export async function enviarPushPorPapel(
     return;
   }
 
-  await Promise.all(profiles.map((p) => enviarEregistrar(admin, p.id, payload)));
+  const icone = await getLogoUrlAdmin(admin);
+  await Promise.all(profiles.map((p) => enviarEregistrar(admin, p.id, { ...payload, icone })));
 }
