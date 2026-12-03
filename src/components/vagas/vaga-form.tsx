@@ -265,7 +265,7 @@ export function VagaForm({
                   isItemEqualToValue={(item: Opcao, value: Opcao) => item.id === value.id}
                   disabled={camposBloqueados}
                 >
-                  <ComboboxInput placeholder="Buscar cargo..." />
+                  <ComboboxInput placeholder="Buscar cargo..." disabled={camposBloqueados} />
                   <ComboboxContent>
                     <ComboboxEmpty>Nenhum cargo encontrado.</ComboboxEmpty>
                     <ComboboxList>

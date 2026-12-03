@@ -8,6 +8,45 @@ import { enviarPush } from "@/lib/push";
 import { solicitarVagaSchema, type SolicitarVagaValues } from "@/lib/validators/vaga";
 import { emptyToNull, notificarComLog } from "./helpers";
 
+function motivoParaLabel(motivo: string) {
+  return motivo === "aumento_de_quadro" ? "aumento de quadro" : "substituição";
+}
+
+async function notificarGerentesDaUnidade(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  params: { unidadeId: string; vagaId: string; titulo: string; mensagem: string }
+) {
+  // RLS de profiles só permite ler o próprio perfil ou ser admin; o gestor
+  // que solicita/edita a vaga não tem acesso aos perfis dos gerentes via o
+  // client comum, por isso usa o client admin só para esta busca (mesmo
+  // padrão de notificarGestorVagaFechada).
+  const admin = createAdminClient();
+  const { data: gerentes } = await admin
+    .from("profile_unidades")
+    .select("profiles(id, papel)")
+    .eq("unidade_id", params.unidadeId);
+
+  const gerenteIds = (gerentes ?? [])
+    .map((g) => g.profiles)
+    .filter((p) => !!p && p.papel === "gerente")
+    .map((p) => p!.id);
+
+  for (const gerenteId of gerenteIds) {
+    await notificarComLog("notificar gerente de vaga pendente", () =>
+      supabase.rpc("fn_criar_notificacao", {
+        p_destinatario_id: gerenteId,
+        p_tipo: "vaga_pendente_gerente",
+        p_titulo: params.titulo,
+        p_mensagem: params.mensagem,
+        p_vaga_id: params.vagaId,
+      })
+    );
+    await notificarComLog("enviar push de vaga pendente ao gerente", () =>
+      enviarPush(gerenteId, { titulo: params.titulo, mensagem: params.mensagem, url: "/vagas" })
+    );
+  }
+}
+
 export async function solicitarVaga(values: SolicitarVagaValues) {
   const parsed = solicitarVagaSchema.safeParse(values);
   if (!parsed.success) {
@@ -82,40 +121,15 @@ export async function solicitarVaga(values: SolicitarVagaValues) {
   if (novaVaga) {
     after(async () => {
       const cargoNome = novaVaga.cargos?.nome ?? "vaga";
-      const motivoLabel =
-        data.motivo === "aumento_de_quadro" ? "aumento de quadro" : "substituição";
       const titulo = "Nova solicitação aguardando sua aprovação";
-      const mensagem = `Solicitação de ${motivoLabel} para ${cargoNome} (nº ${novaVaga.numero}) aguarda aprovação do gerente da unidade.`;
+      const mensagem = `Solicitação de ${motivoParaLabel(data.motivo)} para ${cargoNome} (nº ${novaVaga.numero}) aguarda aprovação do gerente da unidade.`;
 
-      // RLS de profiles só permite ler o próprio perfil ou ser admin; o gestor
-      // que solicita a vaga não tem acesso aos perfis dos gerentes via o
-      // client comum, por isso usa o client admin só para esta busca (mesmo
-      // padrão de notificarGestorVagaFechada).
-      const admin = createAdminClient();
-      const { data: gerentes } = await admin
-        .from("profile_unidades")
-        .select("profiles(id, papel)")
-        .eq("unidade_id", unidadeId);
-
-      const gerenteIds = (gerentes ?? [])
-        .map((g) => g.profiles)
-        .filter((p) => !!p && p.papel === "gerente")
-        .map((p) => p!.id);
-
-      for (const gerenteId of gerenteIds) {
-        await notificarComLog("notificar gerente de vaga pendente", () =>
-          supabase.rpc("fn_criar_notificacao", {
-            p_destinatario_id: gerenteId,
-            p_tipo: "vaga_pendente_gerente",
-            p_titulo: titulo,
-            p_mensagem: mensagem,
-            p_vaga_id: novaVaga.id,
-          })
-        );
-        await notificarComLog("enviar push de vaga pendente ao gerente", () =>
-          enviarPush(gerenteId, { titulo, mensagem, url: "/vagas" })
-        );
-      }
+      await notificarGerentesDaUnidade(supabase, {
+        unidadeId,
+        vagaId: novaVaga.id,
+        titulo,
+        mensagem,
+      });
     });
   }
 
@@ -132,6 +146,13 @@ export async function atualizarMinhaSolicitacao(id: string, values: SolicitarVag
   const data = parsed.data;
 
   const supabase = await createClient();
+
+  const { data: vagaAnterior } = await supabase
+    .from("vagas")
+    .select("unidade_id, numero, situacao")
+    .eq("id", id)
+    .single();
+
   const { data: atualizada, error } = await supabase
     .from("vagas")
     .update({
@@ -143,7 +164,7 @@ export async function atualizarMinhaSolicitacao(id: string, values: SolicitarVag
       justificativa: emptyToNull(data.justificativa),
     })
     .eq("id", id)
-    .select("id")
+    .select("id, numero, cargos(nome)")
     .maybeSingle();
 
   if (error) {
@@ -154,6 +175,21 @@ export async function atualizarMinhaSolicitacao(id: string, values: SolicitarVag
     return {
       error: "Esta solicitação não pode mais ser editada (já está sendo tratada pelo RH).",
     };
+  }
+
+  if (vagaAnterior?.situacao === "pendente_gerente" && vagaAnterior.unidade_id) {
+    after(async () => {
+      const cargoNome = atualizada.cargos?.nome ?? "vaga";
+      const titulo = "Solicitação atualizada pelo gestor";
+      const mensagem = `Solicitação de ${motivoParaLabel(data.motivo)} para ${cargoNome} (nº ${atualizada.numero}) foi atualizada e ainda aguarda sua aprovação.`;
+
+      await notificarGerentesDaUnidade(supabase, {
+        unidadeId: vagaAnterior.unidade_id,
+        vagaId: id,
+        titulo,
+        mensagem,
+      });
+    });
   }
 
   revalidatePath("/vagas");
