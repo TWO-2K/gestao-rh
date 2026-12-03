@@ -178,7 +178,7 @@ export function VagasKanban({
               </div>
             </div>
 
-            <div className="scrollbar-hidden flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
+            <div className="scrollbar-hidden flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:p-1">
               {vagasDaColuna.length === 0 && (
                 <div className="rounded-md border border-dashed p-6 text-center text-xs text-muted-foreground">
                   Nenhuma vaga
@@ -189,7 +189,7 @@ export function VagasKanban({
                 fechadaOuCancelada ? (
                   <Card
                     key={vaga.id}
-                    className="shrink-0 cursor-pointer gap-3 py-4"
+                    className="shrink-0 cursor-pointer gap-3 py-4 transition-colors hover:ring-primary/25"
                     onClick={() => abrir(vaga)}
                   >
                     <CardContent className="flex flex-col gap-1.5 px-4">
@@ -246,7 +246,7 @@ export function VagasKanban({
                 ) : (
                   <Card
                     key={vaga.id}
-                    className="shrink-0 cursor-pointer gap-3 py-4"
+                    className="shrink-0 cursor-pointer gap-3 py-4 transition-colors hover:ring-primary/25"
                     onClick={() => abrir(vaga)}
                   >
                     <CardHeader className="min-w-0 px-4">
