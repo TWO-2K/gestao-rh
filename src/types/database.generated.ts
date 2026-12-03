@@ -520,6 +520,7 @@ export type Database = {
           numero: number
           numero_senior: string | null
           observacoes: string | null
+          origem_solicitacao: boolean
           periodo_experiencia_1: string | null
           periodo_experiencia_2: string | null
           previsao_fechamento: string | null
@@ -552,6 +553,7 @@ export type Database = {
           numero?: number
           numero_senior?: string | null
           observacoes?: string | null
+          origem_solicitacao?: boolean
           periodo_experiencia_1?: never
           periodo_experiencia_2?: never
           previsao_fechamento?: never
@@ -583,6 +585,7 @@ export type Database = {
           numero?: number
           numero_senior?: string | null
           observacoes?: string | null
+          origem_solicitacao?: boolean
           periodo_experiencia_1?: never
           periodo_experiencia_2?: never
           previsao_fechamento?: never
@@ -670,6 +673,7 @@ export type Database = {
           numero: number | null
           numero_senior: string | null
           observacoes: string | null
+          origem_solicitacao: boolean | null
           periodo_experiencia_1: string | null
           periodo_experiencia_2: string | null
           previsao_fechamento: string | null
