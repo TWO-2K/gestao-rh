@@ -4,7 +4,11 @@ import { useEffect, useState } from "react";
 import { BellRing, BellOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { salvarPushSubscription, removerPushSubscription } from "@/lib/actions/notificacoes";
+import {
+  salvarPushSubscription,
+  removerPushSubscription,
+  subscriptionPertenceAoUsuario,
+} from "@/lib/actions/notificacoes";
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -29,7 +33,10 @@ export function PushToggle() {
       try {
         const registration = await navigator.serviceWorker.register("/sw.js");
         const subscription = await registration.pushManager.getSubscription();
-        setAtivo(!!subscription);
+        const pertenceAoUsuario = subscription
+          ? await subscriptionPertenceAoUsuario(subscription.endpoint)
+          : false;
+        setAtivo(pertenceAoUsuario);
         setSuporte("disponivel");
       } catch {
         setSuporte("indisponivel");

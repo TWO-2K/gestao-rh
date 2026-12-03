@@ -94,7 +94,7 @@ export async function salvarPushSubscription(subscription: {
       auth: subscription.keys.auth,
       user_agent: null,
     },
-    { onConflict: "endpoint" }
+    { onConflict: "profile_id,endpoint" }
   );
 
   if (error) {
@@ -106,7 +106,16 @@ export async function salvarPushSubscription(subscription: {
 
 export async function removerPushSubscription(endpoint: string) {
   const supabase = await createClient();
-  const { error } = await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Não autenticado" };
+
+  const { error } = await supabase
+    .from("push_subscriptions")
+    .delete()
+    .eq("endpoint", endpoint)
+    .eq("profile_id", user.id);
 
   if (error) {
     console.error("removerPushSubscription: falha ao remover subscription", error);
@@ -126,6 +135,22 @@ export async function temPushAtivo() {
     .from("push_subscriptions")
     .select("id", { count: "exact", head: true })
     .eq("profile_id", user.id);
+
+  return (count ?? 0) > 0;
+}
+
+export async function subscriptionPertenceAoUsuario(endpoint: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return false;
+
+  const { count } = await supabase
+    .from("push_subscriptions")
+    .select("id", { count: "exact", head: true })
+    .eq("profile_id", user.id)
+    .eq("endpoint", endpoint);
 
   return (count ?? 0) > 0;
 }
