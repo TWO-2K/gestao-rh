@@ -5,7 +5,7 @@ import path from "node:path";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
-const logoPath = path.join(root, "public/brand/mais-barato-logo.png");
+const logoPath = path.join(root, "public/brand/logo-padrao.svg");
 const outDir = path.join(root, "public/icons");
 
 async function makeIcon({ size, logoScale, outFile, background }) {
@@ -37,7 +37,6 @@ async function main() {
   await makeIcon({ size: 192, logoScale: 0.8, outFile: "icon-192.png", background: TRANSPARENT });
   await makeIcon({ size: 512, logoScale: 0.8, outFile: "icon-512.png", background: TRANSPARENT });
   // Maskable variant needs a solid background + extra safe-zone padding since OS icon masks crop the edges.
-  // White (not brand red) so the logo's own red elements ("B", "MAIS BARATO") stay visible instead of blending in.
   await makeIcon({
     size: 512,
     logoScale: 0.6,

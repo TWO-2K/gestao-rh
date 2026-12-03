@@ -44,9 +44,18 @@ export function PushToggle() {
 
     setCarregando(true);
     try {
+      const permissaoAtual = Notification.permission;
       const permissao = await Notification.requestPermission();
       if (permissao !== "granted") {
-        toast.error("Permissão de notificação negada no navegador.");
+        console.error("push-toggle: permissão de notificação negada", {
+          permissaoAntes: permissaoAtual,
+          permissaoDepois: permissao,
+        });
+        toast.error(
+          permissaoAtual === "denied"
+            ? "Notificações já estavam bloqueadas para este site — libere nas permissões do navegador e tente de novo."
+            : "Permissão de notificação negada no navegador."
+        );
         return;
       }
 
@@ -67,8 +76,10 @@ export function PushToggle() {
       }
       setAtivo(true);
       toast.success("Notificações push ativadas neste navegador.");
-    } catch {
-      toast.error("Não foi possível ativar as notificações push.");
+    } catch (err) {
+      console.error("push-toggle: falha ao ativar push", err);
+      const mensagem = err instanceof Error ? err.message : "Erro desconhecido";
+      toast.error(`Não foi possível ativar as notificações push: ${mensagem}`);
     } finally {
       setCarregando(false);
     }
