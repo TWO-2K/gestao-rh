@@ -1,0 +1,12 @@
+-- Caminho de uma versão raster quadrada e corretamente dimensionada da logo
+-- (gerada no servidor via sharp, fundo transparente, sem padding) — usada nos
+-- lugares que precisam de um ícone confiável pro SO: ícones "any" do manifest
+-- do PWA, apple-touch-icon e ícone da notificação push.
+--
+-- Sem isso, esses lugares usavam a URL crua do arquivo enviado pelo admin,
+-- que pode não ser quadrado (o resize no navegador só limita a maior
+-- dimensão) nem PNG (SVG também é aceito no upload) — e o Android, ao validar
+-- o ícone de "Adicionar à tela inicial", descarta entradas de manifest cujas
+-- dimensões reais não batem com o declarado, caindo num ícone genérico/em
+-- branco.
+alter table public.app_config add column logo_icon_path text;

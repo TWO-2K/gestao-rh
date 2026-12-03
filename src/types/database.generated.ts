@@ -19,6 +19,7 @@ export type Database = {
           id: boolean
           logo_atualizado_em: string | null
           logo_atualizado_por: string | null
+          logo_icon_path: string | null
           logo_maskable_path: string | null
           logo_path: string | null
         }
@@ -27,6 +28,7 @@ export type Database = {
           id?: boolean
           logo_atualizado_em?: string | null
           logo_atualizado_por?: string | null
+          logo_icon_path?: string | null
           logo_maskable_path?: string | null
           logo_path?: string | null
         }
@@ -34,6 +36,7 @@ export type Database = {
           id?: boolean
           logo_atualizado_em?: string | null
           logo_atualizado_por?: string | null
+          logo_icon_path?: string | null
           logo_maskable_path?: string | null
           logo_path?: string | null
         }

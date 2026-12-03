@@ -1,24 +1,19 @@
 import type { MetadataRoute } from "next";
 import { getAppConfig } from "@/lib/data/config";
 
-function tipoPorUrl(url: string): string {
-  const ext = url.split(".").pop()?.toLowerCase().split("?")[0];
-  if (ext === "svg") return "image/svg+xml";
-  if (ext === "webp") return "image/webp";
-  if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
-  return "image/png";
-}
-
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
-  const { logoUrl, logoMaskableUrl } = await getAppConfig();
+  const { logoIconUrl, logoMaskableUrl } = await getAppConfig();
 
-  const icons: MetadataRoute.Manifest["icons"] = logoUrl
+  // logoIconUrl/logoMaskableUrl são sempre PNGs 512x512 raster gerados no
+  // servidor (ver gerarIcone/gerarMaskable em lib/actions/config.ts) — nunca
+  // o arquivo cru enviado pelo admin, que pode não ser quadrado nem PNG e
+  // faria o Android descartar o ícone na instalação por não bater com o
+  // tamanho declarado. Por isso, quando há logo customizada, só declaramos
+  // 512x512 (tamanho real do arquivo gerado) em vez de fingir um 192x192.
+  const icons: MetadataRoute.Manifest["icons"] = logoIconUrl
     ? [
-        { src: logoUrl, sizes: "192x192", type: tipoPorUrl(logoUrl), purpose: "any" },
-        { src: logoUrl, sizes: "512x512", type: tipoPorUrl(logoUrl), purpose: "any" },
-        logoMaskableUrl
-          ? { src: logoMaskableUrl, sizes: "512x512", type: "image/png", purpose: "maskable" }
-          : { src: "/icons/icon-512-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        { src: logoIconUrl, sizes: "512x512", type: "image/png", purpose: "any" },
+        { src: logoMaskableUrl ?? "/icons/icon-512-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
       ]
     : [
         { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

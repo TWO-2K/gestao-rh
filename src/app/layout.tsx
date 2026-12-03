@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { logoUrl } = await getAppConfig();
+  const { logoIconUrl } = await getAppConfig();
 
   return {
     title: "RH +B | Mapa de Vagas",
@@ -28,8 +28,11 @@ export async function generateMetadata(): Promise<Metadata> {
       statusBarStyle: "default",
       title: "RH +B",
     },
-    icons: logoUrl
-      ? { icon: logoUrl, apple: logoUrl }
+    // logoIconUrl é o PNG 512x512 gerado no servidor a partir da logo
+    // enviada (ver gerarIcone em lib/actions/config.ts) — nunca o arquivo
+    // cru, que pode não ser PNG/quadrado.
+    icons: logoIconUrl
+      ? { icon: logoIconUrl, apple: logoIconUrl }
       : {
           icon: [
             { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },

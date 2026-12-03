@@ -9,10 +9,14 @@ const getLogoConfig = cache(async () => {
   const supabase = await createClient();
   const { data } = await supabase
     .from("app_config")
-    .select("logo_path, logo_maskable_path")
+    .select("logo_path, logo_maskable_path, logo_icon_path")
     .eq("id", true)
     .single();
-  return { logoPath: data?.logo_path ?? null, logoMaskablePath: data?.logo_maskable_path ?? null };
+  return {
+    logoPath: data?.logo_path ?? null,
+    logoMaskablePath: data?.logo_maskable_path ?? null,
+    logoIconPath: data?.logo_icon_path ?? null,
+  };
 });
 
 export async function getLogoUrl() {
@@ -25,15 +29,15 @@ export async function getLogoUrl() {
 }
 
 export async function getLogoUrlAdmin(admin: ReturnType<typeof createAdminClient>) {
-  const { data } = await admin.from("app_config").select("logo_path").eq("id", true).single();
-  const logoPath = data?.logo_path ?? null;
-  if (!logoPath) return null;
-  return admin.storage.from(LOGO_BUCKET).getPublicUrl(logoPath).data.publicUrl;
+  const { data } = await admin.from("app_config").select("logo_icon_path").eq("id", true).single();
+  const logoIconPath = data?.logo_icon_path ?? null;
+  if (!logoIconPath) return null;
+  return admin.storage.from(LOGO_BUCKET).getPublicUrl(logoIconPath).data.publicUrl;
 }
 
 export async function getAppConfig() {
   const supabase = await createClient();
-  const { logoPath, logoMaskablePath } = await getLogoConfig();
+  const { logoPath, logoMaskablePath, logoIconPath } = await getLogoConfig();
 
   const logoUrl = logoPath
     ? supabase.storage.from(LOGO_BUCKET).getPublicUrl(logoPath).data.publicUrl
@@ -41,8 +45,11 @@ export async function getAppConfig() {
   const logoMaskableUrl = logoMaskablePath
     ? supabase.storage.from(LOGO_BUCKET).getPublicUrl(logoMaskablePath).data.publicUrl
     : null;
+  const logoIconUrl = logoIconPath
+    ? supabase.storage.from(LOGO_BUCKET).getPublicUrl(logoIconPath).data.publicUrl
+    : null;
 
-  return { logoUrl, logoMaskableUrl };
+  return { logoUrl, logoMaskableUrl, logoIconUrl };
 }
 
 export async function getUsuariosComPushAtivo() {

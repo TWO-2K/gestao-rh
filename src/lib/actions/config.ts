@@ -9,6 +9,8 @@ const MAX_LOGO_BYTES = 1024 * 1024;
 const TIPOS_PERMITIDOS = ["image/png", "image/jpeg", "image/svg+xml", "image/webp"];
 const MASKABLE_SIZE = 512;
 const MASKABLE_LOGO_SCALE = 0.6;
+const ICONE_SIZE = 512;
+const ICONE_LOGO_SCALE = 0.8;
 
 async function gerarMaskable(buffer: Buffer): Promise<Buffer> {
   const logoSize = Math.round(MASKABLE_SIZE * MASKABLE_LOGO_SCALE);
@@ -22,6 +24,29 @@ async function gerarMaskable(buffer: Buffer): Promise<Buffer> {
       height: MASKABLE_SIZE,
       channels: 4,
       background: { r: 255, g: 255, b: 255, alpha: 255 },
+    },
+  })
+    .composite([{ input: logo, gravity: "center" }])
+    .png()
+    .toBuffer();
+}
+
+// Versão raster quadrada e sem padding extra, pra uso em lugares que
+// precisam de um ícone confiável pro SO (manifest "any", apple-touch-icon,
+// notificação push) — o arquivo enviado pelo admin pode não ser quadrado nem
+// PNG, o que quebra a validação de ícone de instalação do Android.
+async function gerarIcone(buffer: Buffer): Promise<Buffer> {
+  const logoSize = Math.round(ICONE_SIZE * ICONE_LOGO_SCALE);
+  const logo = await sharp(buffer)
+    .resize(logoSize, logoSize, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .toBuffer();
+
+  return sharp({
+    create: {
+      width: ICONE_SIZE,
+      height: ICONE_SIZE,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
     },
   })
     .composite([{ input: logo, gravity: "center" }])
@@ -54,11 +79,12 @@ export async function definirLogo(formData: FormData) {
 
   const { data: atual } = await supabase
     .from("app_config")
-    .select("logo_path, logo_maskable_path")
+    .select("logo_path, logo_maskable_path, logo_icon_path")
     .eq("id", true)
     .single();
   const caminhoAnterior = atual?.logo_path ?? null;
   const caminhoMaskableAnterior = atual?.logo_maskable_path ?? null;
+  const caminhoIconeAnterior = atual?.logo_icon_path ?? null;
 
   const buffer = Buffer.from(await file.arrayBuffer());
 
@@ -67,6 +93,13 @@ export async function definirLogo(formData: FormData) {
     maskableBuffer = await gerarMaskable(buffer);
   } catch (err) {
     console.error("definirLogo: falha ao gerar versão maskable", err);
+  }
+
+  let iconeBuffer: Buffer | null = null;
+  try {
+    iconeBuffer = await gerarIcone(buffer);
+  } catch (err) {
+    console.error("definirLogo: falha ao gerar versão ícone", err);
   }
 
   const extensao = file.name.split(".").pop() || "png";
@@ -91,18 +124,35 @@ export async function definirLogo(formData: FormData) {
     }
   }
 
+  let caminhoIcone: string | null = null;
+  if (iconeBuffer) {
+    caminhoIcone = `logo-icone-${Date.now()}.png`;
+    const { error: uploadIconeError } = await supabase.storage
+      .from(LOGO_BUCKET)
+      .upload(caminhoIcone, iconeBuffer, { contentType: "image/png", upsert: false });
+    if (uploadIconeError) {
+      console.error("definirLogo: falha ao enviar versão ícone", uploadIconeError);
+      caminhoIcone = null;
+    }
+  }
+
   const { error: updateError } = await supabase
     .from("app_config")
     .update({
       logo_path: caminho,
       logo_maskable_path: caminhoMaskable,
+      logo_icon_path: caminhoIcone,
       logo_atualizado_por: user.id,
       logo_atualizado_em: new Date().toISOString(),
     })
     .eq("id", true);
   if (updateError) {
     console.error("definirLogo: falha ao atualizar configuração", updateError);
-    const caminhosParaRemover = [caminho, ...(caminhoMaskable ? [caminhoMaskable] : [])];
+    const caminhosParaRemover = [
+      caminho,
+      ...(caminhoMaskable ? [caminhoMaskable] : []),
+      ...(caminhoIcone ? [caminhoIcone] : []),
+    ];
     await supabase.storage.from(LOGO_BUCKET).remove(caminhosParaRemover);
     return { error: updateError.message };
   }
@@ -110,6 +160,7 @@ export async function definirLogo(formData: FormData) {
   const caminhosAntigos = [
     ...(caminhoAnterior && caminhoAnterior !== caminho ? [caminhoAnterior] : []),
     ...(caminhoMaskableAnterior && caminhoMaskableAnterior !== caminhoMaskable ? [caminhoMaskableAnterior] : []),
+    ...(caminhoIconeAnterior && caminhoIconeAnterior !== caminhoIcone ? [caminhoIconeAnterior] : []),
   ];
   if (caminhosAntigos.length > 0) {
     await supabase.storage.from(LOGO_BUCKET).remove(caminhosAntigos);
@@ -133,11 +184,12 @@ export async function removerLogo() {
 
   const { data: atual } = await supabase
     .from("app_config")
-    .select("logo_path, logo_maskable_path")
+    .select("logo_path, logo_maskable_path, logo_icon_path")
     .eq("id", true)
     .single();
   const caminhoAnterior = atual?.logo_path ?? null;
   const caminhoMaskableAnterior = atual?.logo_maskable_path ?? null;
+  const caminhoIconeAnterior = atual?.logo_icon_path ?? null;
   if (!caminhoAnterior) {
     return { error: null };
   }
@@ -147,6 +199,7 @@ export async function removerLogo() {
     .update({
       logo_path: null,
       logo_maskable_path: null,
+      logo_icon_path: null,
       logo_atualizado_por: user.id,
       logo_atualizado_em: new Date().toISOString(),
     })
@@ -156,7 +209,11 @@ export async function removerLogo() {
     return { error: updateError.message };
   }
 
-  const caminhosParaRemover = [caminhoAnterior, ...(caminhoMaskableAnterior ? [caminhoMaskableAnterior] : [])];
+  const caminhosParaRemover = [
+    caminhoAnterior,
+    ...(caminhoMaskableAnterior ? [caminhoMaskableAnterior] : []),
+    ...(caminhoIconeAnterior ? [caminhoIconeAnterior] : []),
+  ];
   await supabase.storage.from(LOGO_BUCKET).remove(caminhosParaRemover);
 
   revalidatePath("/", "layout");
