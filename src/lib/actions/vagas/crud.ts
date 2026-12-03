@@ -60,7 +60,9 @@ export async function atualizarVaga(id: string, values: VagaFormValues) {
 
   const { data: vagaAnterior } = await supabase
     .from("vagas")
-    .select("situacao, gestor_id, numero, recrutador_id, cargos(nome)")
+    .select(
+      "situacao, gestor_id, numero, recrutador_id, origem_solicitacao, unidade_id, cargo_id, setor_id, motivo, colaborador_substituido, cargos(nome)"
+    )
     .eq("id", id)
     .single();
 
@@ -70,16 +72,33 @@ export async function atualizarVaga(id: string, values: VagaFormValues) {
     vagaAnterior?.situacao === "em_aberto" &&
     vagaAnterior?.recrutador_id == null;
 
+  // Vagas nascidas de solicitação de gestor já tiveram unidade/cargo/setor/motivo/
+  // gestor/colaborador substituído aprovados pelo gerente — o recrutador não pode
+  // alterá-los por aqui (o form já desabilita esses campos; isto cobre tentativa
+  // via payload manipulado).
+  const camposProtegidos = vagaAnterior?.origem_solicitacao
+    ? {
+        unidade_id: vagaAnterior.unidade_id,
+        cargo_id: vagaAnterior.cargo_id,
+        setor_id: vagaAnterior.setor_id,
+        motivo: vagaAnterior.motivo,
+        gestor_id: vagaAnterior.gestor_id,
+        colaborador_substituido: vagaAnterior.colaborador_substituido,
+      }
+    : {
+        unidade_id: data.unidade_id,
+        cargo_id: data.cargo_id,
+        setor_id: data.setor_id,
+        motivo: data.motivo,
+        gestor_id: emptyToNull(data.gestor_id),
+        colaborador_substituido: emptyToNull(data.colaborador_substituido),
+      };
+
   const { data: vagaAtualizada, error } = await supabase
     .from("vagas")
     .update({
-      unidade_id: data.unidade_id,
-      cargo_id: data.cargo_id,
-      setor_id: data.setor_id,
+      ...camposProtegidos,
       horario_trabalho_id: emptyToNull(data.horario_trabalho_id),
-      gestor_id: emptyToNull(data.gestor_id),
-      motivo: data.motivo,
-      colaborador_substituido: emptyToNull(data.colaborador_substituido),
       justificativa: emptyToNull(data.justificativa),
       data_abertura: data.data_abertura,
       sla_dias: data.sla_dias,

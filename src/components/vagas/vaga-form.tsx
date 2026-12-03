@@ -80,6 +80,7 @@ export function VagaForm({
   draftKey,
   onSuccess,
   onDirtyChange,
+  camposBloqueados = false,
 }: {
   unidades: Opcao[];
   cargos: Opcao[];
@@ -92,6 +93,7 @@ export function VagaForm({
   draftKey?: string;
   onSuccess?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  camposBloqueados?: boolean;
 }) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
@@ -226,7 +228,7 @@ export function VagaForm({
               control={control}
               name="unidade_id"
               render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
+                <Select value={field.value} onValueChange={field.onChange} disabled={camposBloqueados}>
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Selecione a unidade">
                       {(value: string | null) =>
@@ -261,6 +263,7 @@ export function VagaForm({
                   onValueChange={(item: Opcao | null) => handleCargoChange(item?.id ?? null)}
                   itemToStringLabel={(item: Opcao) => item.nome}
                   isItemEqualToValue={(item: Opcao, value: Opcao) => item.id === value.id}
+                  disabled={camposBloqueados}
                 >
                   <ComboboxInput placeholder="Buscar cargo..." />
                   <ComboboxContent>
@@ -287,7 +290,7 @@ export function VagaForm({
               control={control}
               name="setor_id"
               render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
+                <Select value={field.value} onValueChange={field.onChange} disabled={camposBloqueados}>
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Selecione o setor">
                       {(value: string | null) =>
@@ -318,7 +321,7 @@ export function VagaForm({
               control={control}
               name="motivo"
               render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
+                <Select value={field.value} onValueChange={field.onChange} disabled={camposBloqueados}>
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Selecione o motivo">
                       {(value: string | null) =>
@@ -344,6 +347,7 @@ export function VagaForm({
               <Input
                 id="colaborador_substituido"
                 placeholder="Nome do colaborador"
+                disabled={camposBloqueados}
                 {...register("colaborador_substituido")}
               />
               {errors.colaborador_substituido && (
@@ -354,6 +358,11 @@ export function VagaForm({
             </div>
           )}
         </div>
+        {camposBloqueados && (
+          <p className="text-xs text-muted-foreground">
+            Definido na solicitação do gestor — não pode ser alterado aqui.
+          </p>
+        )}
       </Secao>
 
 
@@ -391,7 +400,7 @@ export function VagaForm({
               control={control}
               name="gestor_id"
               render={({ field }) => (
-                <Select value={field.value || null} onValueChange={field.onChange}>
+                <Select value={field.value || null} onValueChange={field.onChange} disabled={camposBloqueados}>
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Selecione o gestor">
                       {(value: string | null) =>
@@ -409,6 +418,11 @@ export function VagaForm({
                 </Select>
               )}
             />
+            {camposBloqueados && (
+              <p className="text-xs text-muted-foreground">
+                Definido na solicitação do gestor — não pode ser alterado aqui.
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col gap-2">

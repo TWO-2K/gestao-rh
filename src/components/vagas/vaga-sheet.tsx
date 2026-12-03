@@ -583,6 +583,7 @@ export function VagaSheet({
               draftKey={draftKey}
               onDirtyChange={setFormDirty}
               onSuccess={() => setOpen(false)}
+              camposBloqueados={mode === "edit" && vaga?.origem_solicitacao === true}
             />
           </div>
         )}

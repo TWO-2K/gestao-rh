@@ -69,6 +69,7 @@ export async function solicitarVaga(values: SolicitarVagaValues) {
       data_abertura: new Date().toISOString().slice(0, 10),
       sla_dias: 20,
       situacao,
+      origem_solicitacao: true,
     })
     .select("id, numero, cargos(nome)")
     .single();
