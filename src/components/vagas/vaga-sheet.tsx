@@ -58,6 +58,7 @@ import { VagaHistorico, type HistoricoItem } from "./vaga-historico";
 import { AlertaExperiencia, AvisoAdmissaoFaltante } from "./alerta-experiencia";
 import { atualizarStatusExperiencia, getHistoricoVaga } from "@/lib/actions/vagas";
 import { useRealtimeTable } from "@/hooks/use-realtime-table";
+import { foiAtualizacaoLocal, marcarAtualizacaoLocal } from "@/lib/realtime-self-update";
 import type { VagaFormValues } from "@/lib/validators/vaga";
 import type { VagaDetalhada } from "@/lib/data/vagas";
 import type { StatusExperiencia } from "@/types/database";
@@ -147,6 +148,7 @@ function PeriodoExperiencia({
 
   function marcar(novoStatus: "aprovado" | "reprovado") {
     startTransition(async () => {
+      marcarAtualizacaoLocal(vagaId);
       setStatusOtimista(novoStatus);
       const result = await atualizarStatusExperiencia(vagaId, periodo, novoStatus);
       if (result.error) {
@@ -256,7 +258,13 @@ export function VagaSheet({
     event: "UPDATE",
     enabled: open && mode !== "create" && !!vaga?.id,
     onChange: (payload) => {
-      if (payload.new && "id" in payload.new && payload.new.id === vaga?.id) {
+      if (
+        payload.new &&
+        "id" in payload.new &&
+        vaga &&
+        payload.new.id === vaga.id &&
+        !foiAtualizacaoLocal(vaga.id)
+      ) {
         setAtualizadaPorOutro(true);
       }
     },

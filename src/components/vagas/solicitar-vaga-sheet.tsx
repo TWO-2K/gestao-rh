@@ -15,6 +15,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { SolicitarVagaForm } from "./solicitar-vaga-form";
 import { useRealtimeTable } from "@/hooks/use-realtime-table";
+import { foiAtualizacaoLocal } from "@/lib/realtime-self-update";
 import type { SolicitarVagaValues } from "@/lib/validators/vaga";
 
 type Opcao = { id: string; nome: string };
@@ -57,7 +58,13 @@ export function SolicitarVagaSheet({
     event: "UPDATE",
     enabled: open && !!vagaId,
     onChange: (payload) => {
-      if (payload.new && "id" in payload.new && payload.new.id === vagaId) {
+      if (
+        payload.new &&
+        "id" in payload.new &&
+        vagaId &&
+        payload.new.id === vagaId &&
+        !foiAtualizacaoLocal(vagaId)
+      ) {
         setAtualizadaPorOutro(true);
       }
     },

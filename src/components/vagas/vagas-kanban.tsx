@@ -102,6 +102,15 @@ export function VagasKanban({
     setEditarAberto(true);
   }
 
+  function fecharEdicaoGestor(open: boolean) {
+    setEditarAberto(open);
+    if (!open && vagaParaEditar) {
+      setVagaSelecionada(vagaParaEditar);
+      setModo("view");
+      setSheetAberto(true);
+    }
+  }
+
   const vagasPorColuna = COLUNAS.reduce(
     (acc, coluna) => {
       const fechadaOuCancelada =
@@ -367,7 +376,7 @@ export function VagasKanban({
               : undefined
           }
           open={editarAberto}
-          onOpenChange={setEditarAberto}
+          onOpenChange={fecharEdicaoGestor}
         />
       )}
     </div>

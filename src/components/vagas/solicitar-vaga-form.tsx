@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { solicitarVagaSchema, type SolicitarVagaValues } from "@/lib/validators/vaga";
 import { atualizarMinhaSolicitacao, solicitarVaga } from "@/lib/actions/vagas";
+import { marcarAtualizacaoLocal } from "@/lib/realtime-self-update";
 import { MOTIVO_VAGA_LABEL } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -86,6 +87,7 @@ export function SolicitarVagaForm({
 
     const toastId = toast.loading(vagaId ? "Salvando alterações..." : "Enviando solicitação...");
     startTransition(async () => {
+      if (vagaId) marcarAtualizacaoLocal(vagaId);
       const result = vagaId
         ? await atualizarMinhaSolicitacao(vagaId, values)
         : await solicitarVaga(values);

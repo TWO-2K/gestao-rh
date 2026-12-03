@@ -83,6 +83,15 @@ export function VagasTable({
     setEditarAberto(true);
   }
 
+  function fecharEdicaoGestor(open: boolean) {
+    setEditarAberto(open);
+    if (!open && vagaParaEditar) {
+      setVagaSelecionada(vagaParaEditar);
+      setModo("view");
+      setSheetAberto(true);
+    }
+  }
+
   if (vagas.length === 0) {
     return (
       <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
@@ -229,7 +238,7 @@ export function VagasTable({
               : undefined
           }
           open={editarAberto}
-          onOpenChange={setEditarAberto}
+          onOpenChange={fecharEdicaoGestor}
         />
       )}
     </div>

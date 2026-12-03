@@ -38,7 +38,12 @@ export function AprovarVagaDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <Button onClick={onConfirm}>Confirmar aprovação</Button>
+          <Button
+            onClick={onConfirm}
+            className="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-700"
+          >
+            Confirmar aprovação
+          </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

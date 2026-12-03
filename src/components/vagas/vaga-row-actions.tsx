@@ -34,6 +34,7 @@ import {
   rejeitarVagaRH,
 } from "@/lib/actions/vagas";
 import type { SituacaoVaga } from "@/types/database";
+import { marcarAtualizacaoLocal } from "@/lib/realtime-self-update";
 import { FecharVagaDialog } from "@/components/vagas/row-actions/fechar-vaga-dialog";
 import { AprovarVagaDialog, type AprovarAcao } from "@/components/vagas/row-actions/aprovar-vaga-dialog";
 import { MotivoDialog, type MotivoAcao } from "@/components/vagas/row-actions/motivo-dialog";
@@ -82,6 +83,7 @@ export function VagaRowActions({
 
   function alterar(situacaoNova: "em_aberto") {
     startTransition(async () => {
+      marcarAtualizacaoLocal(vagaId);
       setSituacaoOtimista(situacaoNova);
       const result = await alterarSituacaoVaga(vagaId, situacaoNova);
       if (result.error) {
@@ -107,6 +109,7 @@ export function VagaRowActions({
     setFecharDialogAberto(false);
     const toastId = toast.loading("Fechando vaga...");
     startTransition(async () => {
+      marcarAtualizacaoLocal(vagaId);
       const result = await alterarSituacaoVaga(vagaId, "fechado", {
         data_fechamento: fechamento,
         data_admissao: admissao,
@@ -124,6 +127,7 @@ export function VagaRowActions({
 
   function alternarSuspensao() {
     startTransition(async () => {
+      marcarAtualizacaoLocal(vagaId);
       const novaSuspensa = !suspensaOtimista;
       setSuspensaOtimista(novaSuspensa);
       const result = await alterarSuspensaoVaga(vagaId, novaSuspensa);
@@ -141,6 +145,7 @@ export function VagaRowActions({
     setAprovarAcao(null);
     const toastId = toast.loading("Aprovando vaga...");
     startTransition(async () => {
+      marcarAtualizacaoLocal(vagaId);
       const result =
         acao === "gerente"
           ? await aprovarVagaGerente(vagaId)
@@ -162,6 +167,7 @@ export function VagaRowActions({
 
   function assumir() {
     startTransition(async () => {
+      marcarAtualizacaoLocal(vagaId);
       setRecrutadorIdOtimista(currentUserId ?? null);
       const result = await assumirVaga(vagaId);
       if (result.error) {
@@ -175,6 +181,7 @@ export function VagaRowActions({
 
   function liberar() {
     startTransition(async () => {
+      marcarAtualizacaoLocal(vagaId);
       setRecrutadorIdOtimista(null);
       const result = await liberarVaga(vagaId);
       if (result.error) {
@@ -199,6 +206,7 @@ export function VagaRowActions({
     setMotivoAcao(null);
     const toastId = toast.loading(acao === "cancelar" ? "Cancelando vaga..." : "Rejeitando vaga...");
     startTransition(async () => {
+      marcarAtualizacaoLocal(vagaId);
       const result =
         acao === "cancelar"
           ? await cancelarVaga(vagaId, motivo)
