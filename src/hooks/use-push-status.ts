@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { BellRing, BellOff } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import {
   salvarPushSubscription,
   removerPushSubscription,
   subscriptionPertenceAoUsuario,
 } from "@/lib/actions/notificacoes";
+
+export type PushStatus = "verificando" | "sem_suporte" | "bloqueado" | "nunca_ativado" | "ativo";
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -17,33 +17,34 @@ function urlBase64ToUint8Array(base64String: string) {
   return Uint8Array.from([...rawData].map((char) => char.charCodeAt(0)));
 }
 
-type Suporte = "verificando" | "indisponivel" | "disponivel";
-
-export function PushToggle() {
-  const [suporte, setSuporte] = useState<Suporte>("verificando");
-  const [ativo, setAtivo] = useState(false);
+export function usePushStatus() {
+  const [status, setStatus] = useState<PushStatus>("verificando");
   const [carregando, setCarregando] = useState(false);
 
-  useEffect(() => {
-    async function checar() {
-      if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-        setSuporte("indisponivel");
-        return;
-      }
-      try {
-        const registration = await navigator.serviceWorker.register("/sw.js");
-        const subscription = await registration.pushManager.getSubscription();
-        const pertenceAoUsuario = subscription
-          ? await subscriptionPertenceAoUsuario(subscription.endpoint)
-          : false;
-        setAtivo(pertenceAoUsuario);
-        setSuporte("disponivel");
-      } catch {
-        setSuporte("indisponivel");
-      }
+  const checar = useCallback(async () => {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      setStatus("sem_suporte");
+      return;
     }
-    checar();
+    if (Notification.permission === "denied") {
+      setStatus("bloqueado");
+      return;
+    }
+    try {
+      const registration = await navigator.serviceWorker.register("/sw.js");
+      const subscription = await registration.pushManager.getSubscription();
+      const pertenceAoUsuario = subscription
+        ? await subscriptionPertenceAoUsuario(subscription.endpoint)
+        : false;
+      setStatus(pertenceAoUsuario ? "ativo" : "nunca_ativado");
+    } catch {
+      setStatus("sem_suporte");
+    }
   }, []);
+
+  useEffect(() => {
+    checar();
+  }, [checar]);
 
   async function ativar() {
     const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
@@ -54,10 +55,11 @@ export function PushToggle() {
       const permissaoAtual = Notification.permission;
       const permissao = await Notification.requestPermission();
       if (permissao !== "granted") {
-        console.error("push-toggle: permissão de notificação negada", {
+        console.error("use-push-status: permissão de notificação negada", {
           permissaoAntes: permissaoAtual,
           permissaoDepois: permissao,
         });
+        setStatus(permissao === "denied" ? "bloqueado" : "nunca_ativado");
         toast.error(
           permissaoAtual === "denied"
             ? "Notificações já estavam bloqueadas para este site — libere nas permissões do navegador e tente de novo."
@@ -81,10 +83,10 @@ export function PushToggle() {
         toast.error(error);
         return;
       }
-      setAtivo(true);
+      setStatus("ativo");
       toast.success("Notificações push ativadas neste navegador.");
     } catch (err) {
-      console.error("push-toggle: falha ao ativar push", err);
+      console.error("use-push-status: falha ao ativar push", err);
       const mensagem = err instanceof Error ? err.message : "Erro desconhecido";
       toast.error(`Não foi possível ativar as notificações push: ${mensagem}`);
     } finally {
@@ -101,7 +103,7 @@ export function PushToggle() {
         await removerPushSubscription(subscription.endpoint);
         await subscription.unsubscribe();
       }
-      setAtivo(false);
+      setStatus("nunca_ativado");
       toast.success("Notificações push desativadas neste navegador.");
     } catch {
       toast.error("Não foi possível desativar as notificações push.");
@@ -110,23 +112,5 @@ export function PushToggle() {
     }
   }
 
-  if (suporte !== "disponivel") return null;
-
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="h-auto gap-1.5 px-1.5 text-xs"
-      disabled={carregando}
-      onClick={ativo ? desativar : ativar}
-      title={
-        ativo
-          ? "Desativar notificações push neste navegador"
-          : "Ativar notificações push neste navegador"
-      }
-    >
-      {ativo ? <BellRing className="size-3.5" /> : <BellOff className="size-3.5" />}
-      {ativo ? "Push ativo" : "Ativar push"}
-    </Button>
-  );
+  return { status, carregando, ativar, desativar };
 }

@@ -15,7 +15,8 @@ import {
 } from "@/components/ui/popover";
 import { marcarComoLida, marcarTodasComoLidas } from "@/lib/actions/notificacoes";
 import { TIPO_NOTIFICACAO_LABEL } from "@/lib/constants";
-import { PushToggle } from "@/components/layout/push-toggle";
+import { PushStatusButton } from "@/components/layout/push-status-button";
+import { usePushStatus } from "@/hooks/use-push-status";
 import { useRealtimeTable } from "@/hooks/use-realtime-table";
 import { cn } from "@/lib/utils";
 import type { Tables } from "@/types/database";
@@ -100,6 +101,8 @@ export function NotificacaoBell({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const { status: pushStatus } = usePushStatus();
+  const pushPrecisaAtencao = pushStatus !== "verificando" && pushStatus !== "ativo";
   const [notificacoesOtimistas, marcarLidaOtimista] = useOptimistic(
     notificacoes,
     (state, action: { tipo: "uma"; id: string } | { tipo: "todas" }) =>
@@ -158,6 +161,9 @@ export function NotificacaoBell({
           {contagemOtimista > 9 ? "9+" : contagemOtimista}
         </Badge>
       )}
+      {contagemOtimista === 0 && pushPrecisaAtencao && (
+        <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-amber-500 ring-2 ring-background" />
+      )}
     </Button>
   );
 
@@ -171,7 +177,7 @@ export function NotificacaoBell({
         <PopoverHeader className="gap-1.5 px-3 pt-3">
           <div className="flex items-center justify-between gap-2">
             <PopoverTitle>Notificações</PopoverTitle>
-            <PushToggle />
+            <PushStatusButton />
           </div>
           {contagemOtimista > 0 && (
             <Button
