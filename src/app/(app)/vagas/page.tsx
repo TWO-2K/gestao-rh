@@ -180,7 +180,7 @@ export default async function VagasPage({
       </div>
 
       <Suspense
-        key={JSON.stringify({ filtro, pagina, ehKanban })}
+        key={ehKanban ? "kanban" : "tabela"}
         fallback={<VagasConteudoSkeleton ehKanban={ehKanban} />}
       >
         <VagasConteudo
