@@ -365,6 +365,51 @@ export type Database = {
           },
         ]
       }
+      push_entregas: {
+        Row: {
+          created_at: string
+          destinatario_id: string
+          erro: string | null
+          id: string
+          mensagem: string
+          status: string
+          sucesso_subscriptions: number
+          titulo: string
+          total_subscriptions: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          destinatario_id: string
+          erro?: string | null
+          id?: string
+          mensagem: string
+          status: string
+          sucesso_subscriptions?: number
+          titulo: string
+          total_subscriptions?: number
+        }
+        Update: {
+          created_at?: string
+          destinatario_id?: string
+          erro?: string | null
+          id?: string
+          mensagem?: string
+          status?: string
+          sucesso_subscriptions?: number
+          titulo?: string
+          total_subscriptions?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_entregas_destinatario_id_fkey"
+            columns: ["destinatario_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       push_subscriptions: {
         Row: {
           auth: string
