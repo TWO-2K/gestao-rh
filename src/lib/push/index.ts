@@ -33,7 +33,8 @@ async function enviarParaSubscriptions(
             endpoint: sub.endpoint,
             keys: { p256dh: sub.p256dh, auth: sub.auth },
           },
-          body
+          body,
+          { urgency: "high", TTL: 60 }
         );
         sucesso += 1;
       } catch (err) {
