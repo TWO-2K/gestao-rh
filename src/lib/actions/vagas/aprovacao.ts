@@ -70,7 +70,7 @@ export async function aprovarVaga(id: string) {
           })
         );
         await notificarComLog("enviar push de vaga aprovada pela diretoria", () =>
-          enviarPush(gestorProfile.id, { titulo: tituloGestor, mensagem: mensagemGestor, url: "/notificacoes" })
+          enviarPush(gestorProfile.id, { titulo: tituloGestor, mensagem: mensagemGestor, url: "/vagas" })
         );
       }
     }
@@ -161,7 +161,7 @@ export async function aprovarVagaGerente(id: string) {
             })
           );
           await notificarComLog("enviar push de vaga aprovada pelo gerente", () =>
-            enviarPush(gestorProfile.id, { titulo: tituloGestor, mensagem: mensagemGestor, url: "/notificacoes" })
+            enviarPush(gestorProfile.id, { titulo: tituloGestor, mensagem: mensagemGestor, url: "/vagas" })
           );
         }
       }
@@ -202,7 +202,7 @@ export async function aprovarVagaGerente(id: string) {
             })
           );
           await notificarComLog("enviar push de vaga aprovada pelo gerente", () =>
-            enviarPush(gestorProfile.id, { titulo: tituloGestor, mensagem: mensagemGestor, url: "/notificacoes" })
+            enviarPush(gestorProfile.id, { titulo: tituloGestor, mensagem: mensagemGestor, url: "/vagas" })
           );
         }
       }
@@ -271,7 +271,7 @@ export async function rejeitarVagaGerente(id: string, motivo: string) {
           })
         );
         await notificarComLog("enviar push de vaga rejeitada pelo gerente", () =>
-          enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
+          enviarPush(gestorProfile.id, { titulo, mensagem, url: "/vagas" })
         );
       }
     });
@@ -338,7 +338,7 @@ export async function rejeitarVaga(id: string, motivo: string) {
           })
         );
         await notificarComLog("enviar push de vaga rejeitada", () =>
-          enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
+          enviarPush(gestorProfile.id, { titulo, mensagem, url: "/vagas" })
         );
       }
     });
@@ -398,7 +398,7 @@ export async function aprovarVagaRH(id: string) {
           })
         );
         await notificarComLog("enviar push de vaga aprovada pelo RH", () =>
-          enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
+          enviarPush(gestorProfile.id, { titulo, mensagem, url: "/vagas" })
         );
       }
     });
@@ -466,7 +466,7 @@ export async function rejeitarVagaRH(id: string, motivo: string) {
           })
         );
         await notificarComLog("enviar push de vaga rejeitada pelo RH", () =>
-          enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
+          enviarPush(gestorProfile.id, { titulo, mensagem, url: "/vagas" })
         );
       }
     });

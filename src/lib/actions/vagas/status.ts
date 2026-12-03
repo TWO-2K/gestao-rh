@@ -139,7 +139,7 @@ export async function cancelarVaga(id: string, motivo: string) {
         })
       );
       await notificarComLog("enviar push de vaga cancelada", () =>
-        enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
+        enviarPush(gestorProfile.id, { titulo, mensagem, url: "/vagas" })
       );
     }
   }

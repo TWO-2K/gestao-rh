@@ -55,7 +55,7 @@ export async function notificarGestorVagaFechada(
     })
   );
   await notificarComLog("enviar push de vaga fechada", () =>
-    enviarPush(gestorProfile.id, { titulo, mensagem, url: "/notificacoes" })
+    enviarPush(gestorProfile.id, { titulo, mensagem, url: "/vagas" })
   );
 }
 
