@@ -46,7 +46,7 @@ export async function aprovarVaga(id: string) {
       })
     );
     await notificarComLog("enviar push de vaga pendente de validação do RH", () =>
-      enviarPushPorPapel(["coordenador_rh"], { titulo, mensagem, url: "/vagas" })
+      enviarPushPorPapel(["coordenador_rh"], { titulo, mensagem, url: "/aprovacoes" })
     );
 
     if (vaga.gestor_id) {
@@ -136,7 +136,7 @@ export async function aprovarVagaGerente(id: string) {
         enviarPushPorPapel(["admin", "diretoria"], {
           titulo,
           mensagem,
-          url: "/vagas",
+          url: "/aprovacoes",
         })
       );
 
@@ -178,7 +178,7 @@ export async function aprovarVagaGerente(id: string) {
         })
       );
       await notificarComLog("enviar push de vaga pendente de validação do RH", () =>
-        enviarPushPorPapel(["coordenador_rh"], { titulo, mensagem, url: "/vagas" })
+        enviarPushPorPapel(["coordenador_rh"], { titulo, mensagem, url: "/aprovacoes" })
       );
 
       if (vaga.gestor_id) {

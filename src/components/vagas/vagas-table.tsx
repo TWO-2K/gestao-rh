@@ -55,6 +55,7 @@ export function VagasTable({
   unidadesGerente = [],
   vagaFocoId,
   vagaFoco,
+  compactMobile = false,
 }: {
   vagas: VagaDetalhada[];
   unidades: Opcao[];
@@ -71,6 +72,7 @@ export function VagasTable({
   unidadesGerente?: string[];
   vagaFocoId?: string;
   vagaFoco?: VagaDetalhada | null;
+  compactMobile?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -154,7 +156,37 @@ export function VagasTable({
   }
 
   return (
-    <div className="overflow-x-auto rounded-md border bg-card">
+    <>
+    {compactMobile && (
+      <div className="flex flex-col gap-2 md:hidden">
+        {vagas.map((vaga) => (
+          <button
+            key={vaga.id}
+            type="button"
+            className="flex w-full flex-col gap-2 rounded-md border bg-card p-3 text-left transition-colors hover:bg-muted/50"
+            onClick={() => abrir(vaga, "view")}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">{vaga.cargo_nome}</p>
+                <p className="truncate text-xs text-muted-foreground">{vaga.unidade_nome}</p>
+              </div>
+              <Badge
+                variant="outline"
+                className={cn("shrink-0 border", SITUACAO_BADGE_VARIANT[vaga.situacao])}
+              >
+                {SITUACAO_VAGA_LABEL[vaga.situacao]}
+              </Badge>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>Vaga nº {vaga.numero} · {MOTIVO_VAGA_LABEL[vaga.motivo]}</span>
+              <span className="shrink-0">Ver detalhes</span>
+            </div>
+          </button>
+        ))}
+      </div>
+    )}
+    <div className={cn("overflow-x-auto rounded-md border bg-card", compactMobile && "hidden md:block")}>
       <Table>
         <TableHeader>
           <TableRow>
@@ -295,5 +327,6 @@ export function VagasTable({
         />
       )}
     </div>
+    </>
   );
 }

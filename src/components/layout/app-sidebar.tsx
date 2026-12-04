@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Briefcase, FolderCog, LayoutDashboard, Settings, TrendingUp, Users } from "lucide-react";
+import { Briefcase, CheckCircle2, FolderCog, LayoutDashboard, Settings, TrendingUp, Users } from "lucide-react";
 import { MARCA } from "@/lib/constants";
 import {
   Sidebar,
@@ -31,6 +31,7 @@ export type NavItem = {
   hideFromDiretoria?: boolean;
   hideFromGerente?: boolean;
   hideFromCoordenadorRH?: boolean;
+  somenteAprovadores?: boolean;
 };
 
 export const NAV_ITEMS: NavItem[] = [
@@ -48,6 +49,12 @@ export const NAV_ITEMS: NavItem[] = [
     hideFromDiretoria: true,
   },
   { href: "/vagas", label: "Vagas", icon: Briefcase },
+  {
+    href: "/aprovacoes",
+    label: "Aprovações",
+    icon: CheckCircle2,
+    somenteAprovadores: true,
+  },
   {
     href: "/cadastros",
     label: "Cadastros",
@@ -90,7 +97,8 @@ export function filtrarNavItems(papel: string): NavItem[] {
       (!isGestor || !item.hideFromGestor) &&
       (!isDiretoria || !item.hideFromDiretoria) &&
       (!isGerente || !item.hideFromGerente) &&
-      (!isCoordenadorRH || !item.hideFromCoordenadorRH)
+      (!isCoordenadorRH || !item.hideFromCoordenadorRH) &&
+      (!item.somenteAprovadores || ["gerente", "diretoria", "coordenador_rh", "admin"].includes(papel))
   );
 }
 

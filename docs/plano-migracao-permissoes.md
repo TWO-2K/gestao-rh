@@ -1,0 +1,237 @@
+# Migrar de "papel" único para permissões granulares por módulo
+
+Migra o eixo de autorização do sistema de uma coluna única de enum (`profiles.papel`) para um
+modelo de permissões granulares por módulo (`permissoes` + `profile_permissoes`), sem quebrar
+nada em uso. Etapas ordenadas por nível de risco crescente; cada etapa só avança depois da
+anterior verificada.
+
+## Contexto
+
+Hoje `profiles.papel` é uma coluna única de enum (`diretoria | recrutador | gestor | admin |
+gerente | coordenador_rh`) e é o único eixo de autorização do sistema: toda função de RLS
+(`fn_is_admin()`, `fn_is_recrutador()`, `fn_is_coordenador_rh()`, `fn_is_gerente_da_unidade()`),
+toda policy, toda Server Action (`exigirAdmin`, `exigirRecrutador`, `exigirCoordenadorRH`,
+`exigirGerenteDaUnidade`) e toda tela (sidebar, `/cadastros`, `/dashboard`, `/desempenho`,
+`/vagas`) decide o que mostrar/permitir comparando essa única string.
+
+Isso tem dois problemas:
+
+1. **Não escala para múltiplos módulos.** Um usuário não pode ter acesso a RH e a um futuro
+   módulo de DP/Financeiro ao mesmo tempo — só existe um `papel`, e cada módulo novo exigiria
+   inventar mais valores de enum e mais funções `fn_is_*`.
+2. **Não é granular.** Hoje "recrutador" é tudo-ou-nada. Não dá pra dar a alguém só
+   "aprovar vaga" sem dar todo o resto do papel.
+
+A regra já existente (quem pode aprovar vaga, editar cadastro etc.) **não é recriada** — ela
+passa a checar uma permissão (dado) em vez de um valor fixo de enum (código). Um "papel" novo
+passa a ser só uma combinação de linhas numa tabela, não uma função nova.
+
+A investigação (agente de exploração, 2026-12-04) confirmou o tamanho real do acoplamento
+atual: 6 valores de enum, ~10 funções SQL de autorização, ~15 policies RLS, **3
+implementações duplicadas e inconsistentes de `exigirAdmin`** (uma inclui `diretoria`, outra
+não — `src/lib/actions/usuarios.ts`, `src/lib/actions/notificacoes.ts`,
+`src/lib/actions/vagas/helpers.ts`), e pelo menos 7 telas que reimplementam sua própria
+combinação booleana de `papel` (`app-sidebar.tsx`, `cadastros/page.tsx`,
+`configuracoes/page.tsx`, `dashboard/page.tsx`, `desempenho/page.tsx`, `vagas/page.tsx`,
+`usuarios/page.tsx`).
+
+## Modelo novo
+
+### Tabelas
+
+```sql
+-- Catálogo fixo de permissões existentes no sistema (seed via migration, não via UI)
+create table public.permissoes (
+  id text primary key,       -- ex: 'rh.vagas.criar', 'rh.vagas.aprovar_gerente', 'rh.admin'
+  modulo text not null,      -- ex: 'rh', 'dp', 'financeiro' — só agrupamento/exibição
+  descricao text not null
+);
+
+-- Vínculo N:N entre profile e permissão
+create table public.profile_permissoes (
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  permissao_id text not null references public.permissoes(id),
+  primary key (profile_id, permissao_id)
+);
+```
+
+`modulo` fica só como metadado de exibição/agrupamento — a checagem em si nunca filtra por
+módulo, só por `permissao_id`. Um módulo novo (ex: Financeiro) não exige nenhuma mudança de
+schema, só `insert` de novas linhas em `permissoes`.
+
+### Função de checagem única (substitui a lógica interna de todas as `fn_is_*`)
+
+```sql
+create or replace function public.fn_has_permissao(p_permissao_id text)
+returns boolean
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.profile_permissoes pp
+    where pp.profile_id = auth.uid() and pp.permissao_id = p_permissao_id
+  );
+$$;
+```
+
+Toda policy/função que hoje faz `fn_is_admin()`, `fn_is_recrutador()` etc. **mantém o mesmo
+nome e assinatura** — só troca o corpo interno para chamar `fn_has_permissao('rh.admin')`,
+`fn_has_permissao('rh.vagas.recrutar')` etc. Isso é o que garante zero mudança nos call sites
+de SQL (policies, triggers) durante a migração.
+
+### Decisões resolvidas
+
+1. **`diretoria` = mesma permissão que `admin` (`rh.admin`)**, unificando o comportamento hoje
+   inconsistente entre telas. Separar os dois no futuro é mudança de dado, não de schema.
+2. **Convenção de nomenclatura**: `modulo.recurso.acao` (ex: `rh.vagas.aprovar_gerente`,
+   `rh.admin`).
+3. **UI de atribuição**: manter "papel" como um preset na tela de usuários (UX igual à de
+   hoje), mas o preset marca um conjunto de permissões por baixo em `profile_permissoes`.
+   Granularidade fina (editar permissão individual) fica para uma fase posterior.
+4. **`profiles.papel` só é removido na Etapa D2**, depois de confirmado por grep que nada mais
+   lê a coluna — mesmo padrão cauteloso das Etapas 0-4 de `plano-migracao-colaboradores.md`.
+
+### Mapeamento inicial dos 6 papéis → permissões (seed/backfill)
+
+| Papel atual | Permissões equivalentes (seed) |
+|---|---|
+| `admin` | `rh.admin`, `rh.usuarios.gerenciar` |
+| `diretoria` | `rh.admin`, `rh.usuarios.gerenciar` |
+| `recrutador` | `rh.vagas.recrutar`, `rh.cadastros.editar` |
+| `coordenador_rh` | `rh.vagas.aprovar_rh` |
+| `gerente` | `rh.vagas.aprovar_gerente` |
+| `gestor` | `rh.vagas.solicitar` |
+
+## Nível 1 — Infra (aditivo, zero risco)
+
+**Etapa A1 — Schema novo**
+- Migration criando `permissoes` e `profile_permissoes`.
+- Seed do catálogo inicial (tabela de mapeamento acima).
+
+**Rollback A1**: migration inversa remove primeiro os vínculos e depois as duas tabelas,
+incluindo policies/funções auxiliares criadas nesta etapa, se houver. Só pode ser aplicada
+antes de qualquer etapa que passe a depender delas. Como é aditiva, não altera `profiles.papel`
+nem os dados de autorização em uso.
+
+**Etapa A2 — Backfill**
+- Para cada `profile` existente, inserir as permissões equivalentes ao `papel` atual.
+- Nada no app lê essas tabelas ainda — puramente aditivo, app continua 100% igual.
+
+**Rollback A2**: remover apenas os vínculos criados pelo backfill, sem apagar o catálogo nem
+vínculos que eventualmente tenham sido atribuídos depois por outro fluxo. Antes do backfill,
+registrar seu conjunto de linhas (ou usar um marcador de origem na migration) para que a
+reversão não dependa de inferir quais vínculos pertenciam a ele.
+
+**Etapa A3 — Helper único no app**
+- Criar `src/lib/auth/permissoes.ts` com `exigirPermissao(permissao)` e
+  `temPermissao(profile, permissao)`.
+- Ainda não é chamado por ninguém em produção — só criado e testado isoladamente.
+
+**Rollback A3**: reverter o commit/deploy que adicionou o helper; não há alteração no banco.
+
+**Verificação**: query confirmando que todo `profile` tem as permissões esperadas para o seu
+`papel` atual. Nenhum comportamento do app mudou.
+
+## Nível 2 — Trocar o motor de autorização (um ponto por vez)
+
+**Etapa B1 — Funções SQL (RLS)**
+- Trocar o corpo de `fn_is_admin`, `fn_is_recrutador`, `fn_is_coordenador_rh`,
+  `fn_is_gerente_da_unidade` para chamar `fn_has_permissao(...)`, mantendo nome/assinatura.
+- Trocar os 2 pontos de policy inline (`vagas_insert_bloquear_gerente`,
+  `cadastros_write_recrutador`).
+- Uma função por vez; testar cada troca isoladamente (login com cada papel, confirmar que
+  RLS continua permitindo/bloqueando exatamente igual) antes de ir para a próxima.
+
+**Rollback B1**: para cada migration aplicada, manter uma migration inversa com as definições
+vigentes imediatamente antes da troca (corpos das funções e expressões das policies). Em caso
+de divergência, reaplicar essas definições para voltar as verificações a `profiles.papel`,
+mantendo `permissoes` e `profile_permissoes` intactas. Reverter uma função/policy por vez se
+somente aquela troca causou o problema; não avançar enquanto a validação não passar.
+
+**Etapa B2 — Server Actions**
+- Trocar as 3 implementações duplicadas de `exigirAdmin` (`usuarios.ts`, `notificacoes.ts`,
+  `vagas/helpers.ts`) e `exigirRecrutador`/`exigirCoordenadorRH`/`exigirGerenteDaUnidade`
+  (`vagas/helpers.ts`) para usar o helper único da Etapa A3.
+
+**Rollback B2**: reverter o deploy/commit das Server Actions para as verificações anteriores
+baseadas em `papel`. As tabelas novas permanecem no banco e as funções SQL de B1 podem continuar
+ativas, pois o backfill mantém as permissões equivalentes; se o problema estiver na autorização
+SQL, executar também o rollback B1 correspondente antes de voltar a liberar o tráfego.
+
+**Verificação**: para cada função trocada, teste funcional real com usuário de cada papel
+atual — comportamento deve ser idêntico ao de antes da troca.
+
+## Nível 3 — UI
+
+**Etapa C1 — Formulários de usuário**
+- Ajustar `novo-usuario-form.tsx` / `editar-usuario-dialog.tsx` para, ao salvar um "papel"
+  (preset), gravar as permissões correspondentes em `profile_permissoes`. Até D2, manter também
+  `profiles.papel` atualizado (dual-write), para que o código anterior continue sendo um
+  caminho de retorno válido.
+
+**Rollback C1**: reverter o deploy para o formulário anterior e manter `profiles.papel` como
+fonte de leitura. Como houve dual-write, alterações de preset feitas durante a etapa já estão
+refletidas nessa coluna. Manter as tabelas novas; não apagar permissões, pois o motor SQL pode
+continuar usando-as.
+
+**Etapa C2 — Telas que comparam `papel` diretamente**
+- Atualizar as 7 telas (`app-sidebar.tsx`, `cadastros/page.tsx`, `configuracoes/page.tsx`,
+  `dashboard/page.tsx`, `desempenho/page.tsx`, `vagas/page.tsx`, `usuarios/page.tsx`) para
+  checar permissão via helper em vez de string de papel — corrige de passagem a inconsistência
+  do `coordenador_rh` tratado como admin só em `desempenho/page.tsx`.
+
+**Rollback C2**: reverter o deploy das telas para a versão anterior que consulta `papel`. A
+coluna permanece disponível até D2 e C1 a mantém sincronizada, então o retorno não exige
+reconstruir dados.
+
+**Verificação**: criar um usuário de teste com uma combinação de permissões que hoje não
+existe como "papel" (ex: só `rh.vagas.aprovar_gerente` sem `rh.vagas.solicitar`) e confirmar
+que o sistema respeita exatamente essa combinação.
+
+## Nível 4 — Descomissionar o modelo antigo
+
+**Etapa D1 — Confirmação**
+- Grep por `papel_usuario` / `.papel` em `src/` e `supabase/migrations/` ativas — deve
+  retornar zero (fora de migrations antigas, que não se tocam).
+
+**Etapa D2 — Drop**
+- Dropar a coluna `profiles.papel` e o enum `papel_usuario`.
+
+**Pré-condição e rollback D2**: antes do drop, criar e validar um snapshot persistente de
+`profiles.id` + `profiles.papel` (incluindo `diretoria` separado de `admin`, já que ambos viram
+`rh.admin` no mapeamento) e mantê-lo até o fim do período de observação. Preparar uma migration
+inversa que recria o enum e a coluna, restaura os valores do snapshot e restaura as funções/
+policies que dependam de `papel`, se houver. Se D2 apresentar problema, reverter também o deploy
+da aplicação para a última versão compatível com a coluna e executar essa migration inversa.
+Não apagar o snapshot nem encerrar a possibilidade de rollback até validar produção e confirmar
+que não há mais necessidade de retorno. Se o snapshot estiver incompleto, D2 não pode ser
+aplicada.
+
+**Verificação**: suíte de testes + checagem manual de cada tela/ação crítica antes do drop;
+drop só depois de D1 confirmado limpo.
+
+## Status
+
+Nenhuma etapa antes de D2 remove ou altera o comportamento já existente — `profiles.papel`
+continua válido e funcional em paralelo até a Etapa D2.
+
+## Regras de rollback e avanço
+
+- Cada migration de alteração deve ter seu script inverso em `supabase/rollbacks/`, revisado e
+  validado por dry-run antes da aplicação em produção, seguindo o padrão de
+  `plano-migracao-colaboradores.md`.
+- Guardar os artefatos/definições da versão anterior do app e do banco junto da etapa. Em falha,
+  interromper o avanço, voltar primeiro o deploy incompatível e depois aplicar o rollback de
+  banco correspondente, respeitando dependências entre etapas.
+- Validar o estado após cada reversão (acesso por papel, RLS e ações críticas) antes de retomar
+  o tráfego normal. Não remover dados de permissões durante rollback de B/C: eles são aditivos e
+  necessários caso parte do motor novo continue em uso.
+- D2 é a única etapa que remove a fonte antiga; só pode ocorrer com snapshot restaurável e
+  rollback pronto. Se uma etapa não tiver rollback testado, ela não deve ser aplicada.
+
+- [ ] Nível 1 — Infra
+- [ ] Nível 2 — Motor de autorização
+- [ ] Nível 3 — UI
+- [ ] Nível 4 — Descomissionar
