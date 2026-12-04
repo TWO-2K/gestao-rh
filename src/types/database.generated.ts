@@ -180,10 +180,10 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "historico_status_alterado_por_fkey"
+            foreignKeyName: "historico_status_alterado_por_colaborador_fkey"
             columns: ["alterado_por"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "colaboradores"
             referencedColumns: ["id"]
           },
           {

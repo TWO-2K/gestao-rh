@@ -86,24 +86,44 @@ o `profile.id` original em todas) e via UI real (alternar "SLA da vaga vencendo"
 Configurações, confirmar gravação de `atualizado_por`/`atualizado_em` e depois restaurar o
 estado original).
 
-## Etapa 3 — `historico_status.alterado_por` (risco médio)
+## Etapa 3 — `historico_status.alterado_por` (risco médio) ✅ Concluída em 2026-12-04
 
-Consumidores: ~10 triggers (`20261123164451`, `20261124000002`, `20261125000013`,
-`20261126000016`, `20261128000001`, `20261129171500`, `20261129172000`, `20261130120000`,
-`20261130140000`, `20261130150000`) que inserem `alterado_por` com `auth.uid()`; leitura em
-`src/lib/actions/vagas/historico.ts`.
+Consumidores: 3 funções de trigger (`fn_registrar_historico_situacao`,
+`fn_registrar_historico_suspensao`, `fn_registrar_historico_edicao`, recriadas ao longo de
+~10 migrations, só a versão mais recente de cada importa) que inserem `alterado_por` com
+`auth.uid()`; leitura em `src/lib/actions/vagas/historico.ts` e exibição em
+`src/components/vagas/vaga-historico.tsx`.
 
-1. Migration: coluna nova + backfill + drop/rename, mesmo padrão.
-2. Trocar, em cada trigger, `auth.uid()` por `public.fn_my_colaborador_id()` — recriar as
-   funções via `create or replace function` (não duplicar lógica, não reescrever o histórico
-   de migrations).
-3. Ajustar `historico.ts` se grava `alterado_por` fora de trigger.
-4. Regenerar tipos.
+1. Migration única (`20261204050000_historico_status_colaborador.sql`): coluna nova
+   `alterado_por_colaborador uuid references colaboradores(id)` → backfill (`select
+   colaborador_id from profiles where id = historico_status.alterado_por`) → drop da coluna
+   antiga → rename da nova **+ as 3 funções de trigger recriadas na mesma migration**
+   (`auth.uid()` → `public.fn_my_colaborador_id()`), para não haver janela em que uma
+   trigger grave `profile.id` numa coluna que já referencia `colaboradores` (violaria FK em
+   toda mudança de vaga). Rollback pronto (testado via dry-run antes de aplicar em produção,
+   não executado), também combinado coluna+funções, em
+   `supabase/rollbacks/20261204050000_rollback_historico_status_colaborador.sql`.
+2. `src/lib/actions/vagas/historico.ts`: select trocado de `profiles(colaboradores(nome))`
+   para embed direto `colaboradores(nome)`.
+3. `src/components/vagas/vaga-historico.tsx`: tipo `HistoricoItem` e acesso
+   `item.profiles?.colaboradores?.nome` trocados para `item.colaboradores?.nome`.
+4. Tipos regenerados (`npm run db:types`): `Relationships` de `historico_status` passou a
+   referenciar `colaboradores`.
 
-**Teste**: percorrer os fluxos de mudança de status de vaga (abrir, aprovar, rejeitar,
-reabrir, período de experiência) e confirmar histórico correto.
+**Achado**: um profile de QA sem `colaborador_id` vinculado (`gerente.qa@maisbarato.com`)
+era autor de 2 linhas de histórico de teste. Decisão (confirmada com o usuário): deixar
+`alterado_por = null` nessas 2 linhas no backfill, em vez de criar um colaborador fictício
+para uma conta de teste — a coluna é nullable e nenhuma policy/trigger depende do valor não
+ser nulo.
 
-**Rollback**: reverter a migration; o backfill preserva o dado original via resolução.
+**Teste**: validado via query somente leitura (snapshot de 121 linhas existentes antes da
+migration, backfill resolveu todas para o colaborador certo — exceto as 2 linhas do profile
+QA, para `null` como esperado —, dry-run do rollback reconstruiu o `profile.id` original em
+amostra de 20 linhas) e via UI real numa vaga de teste: suspender (evento "Vaga suspensa"),
+reativar (evento "Vaga reativada") e editar observações (evento "Campos alterados:
+observações") — nenhum erro de FK, aba "Histórico" exibiu o nome do colaborador
+corretamente em cada evento, e os 3 registros foram confirmados via query direta com
+`alterado_por` igual ao `colaborador_id` do usuário logado.
 
 ## Etapa 4 — `vagas.recrutador_id` (risco mais alto)
 
