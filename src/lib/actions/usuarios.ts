@@ -81,6 +81,9 @@ export async function criarUsuario(input: {
     .eq("id", data.user.id);
   if (errProfile) {
     console.error("criarUsuario: falha ao atualizar profile", errProfile);
+    if (errProfile.code === "23505") {
+      return { error: "Este colaborador já tem um usuário do sistema" };
+    }
     return { error: errProfile.message };
   }
 

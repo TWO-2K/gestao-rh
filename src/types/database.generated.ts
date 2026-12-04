@@ -365,7 +365,7 @@ export type Database = {
           {
             foreignKeyName: "profiles_colaborador_id_fkey"
             columns: ["colaborador_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "colaboradores"
             referencedColumns: ["id"]
           },
