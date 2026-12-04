@@ -42,10 +42,10 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "app_config_logo_atualizado_por_fkey"
+            foreignKeyName: "app_config_logo_atualizado_por_colaborador_fkey"
             columns: ["logo_atualizado_por"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "colaboradores"
             referencedColumns: ["id"]
           },
         ]

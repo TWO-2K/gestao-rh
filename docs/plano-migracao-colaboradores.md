@@ -39,18 +39,29 @@ resoluções `colaborador_id → profile.id` usadas nas etapas seguintes.
 
 **Rollback**: `drop constraint`.
 
-## Etapa 1 — `app_config.logo_atualizado_por` (risco baixo)
+## Etapa 1 — `app_config.logo_atualizado_por` (risco baixo) ✅ Concluída em 2026-12-04
 
 Consumidores: `src/lib/actions/config.ts`, migration `20261125000009_app_config_logo.sql`.
 Tabela singleton, sem RLS complexa, sem trigger de notificação.
 
-1. Migration: coluna nova `logo_atualizado_por_colaborador uuid references colaboradores(id)`
-   → backfill (`select colaborador_id from profiles where id = logo_atualizado_por`) → drop
-   da coluna antiga → rename da nova.
-2. Ajustar `config.ts` para gravar `colaborador_id` resolvido (via `fn_my_colaborador_id()`).
-3. Regenerar tipos (`npm run db:types`).
+1. Migration (`20261204020000_app_config_logo_colaborador.sql`): coluna nova
+   `logo_atualizado_por_colaborador uuid references colaboradores(id)` → backfill
+   (`select colaborador_id from profiles where id = logo_atualizado_por`) → drop da coluna
+   antiga → rename da nova. Rollback pronto (testado via dry-run antes de aplicar em produção,
+   não executado) em `supabase/rollbacks/20261204020000_rollback_app_config_logo_colaborador.sql`.
+2. `config.ts` ajustado para gravar `profile.colaborador_id` (reaproveitando o select de
+   `papel` já existente, sem round-trip extra) em vez de `user.id`.
+3. Tipos regenerados (`npm run db:types`): `Relationships` de `app_config` passou a referenciar
+   `colaboradores`.
 
-**Teste**: atualizar o logo pela UI de configurações, confirmar gravação/exibição correta.
+**Achado**: o admin de acesso (`kevinkleyoficial@gmail.com`) não tinha `colaborador` vinculado
+— só existia como credencial em `profiles`. Em vez de tolerar `null` nessa autoria, foi criado
+o colaborador "Kevin Kley" e vinculado ao profile existente (`profiles.colaborador_id`), preservando
+a autoria corretamente e evitando o mesmo problema nas próximas etapas.
+
+**Teste**: validado via query somente leitura (backfill resolveu para o colaborador certo,
+dry-run do rollback reconstruiu o `profile.id` original) e via UI real (trocar o logo em
+Configurações, confirmar toast e gravação de `logo_atualizado_por`/`logo_atualizado_em`).
 
 ## Etapa 2 — `notificacao_tipo_config.atualizado_por` (risco baixo)
 

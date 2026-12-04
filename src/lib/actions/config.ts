@@ -72,7 +72,11 @@ export async function definirLogo(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) return { error: "Não autenticado" };
 
-  const { data: profile } = await supabase.from("profiles").select("papel").eq("id", user.id).single();
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("papel, colaborador_id")
+    .eq("id", user.id)
+    .single();
   if (profile?.papel !== "admin") {
     return { error: "Apenas administradores podem alterar o logo." };
   }
@@ -142,7 +146,7 @@ export async function definirLogo(formData: FormData) {
       logo_path: caminho,
       logo_maskable_path: caminhoMaskable,
       logo_icon_path: caminhoIcone,
-      logo_atualizado_por: user.id,
+      logo_atualizado_por: profile.colaborador_id,
       logo_atualizado_em: new Date().toISOString(),
     })
     .eq("id", true);
@@ -177,7 +181,11 @@ export async function removerLogo() {
   } = await supabase.auth.getUser();
   if (!user) return { error: "Não autenticado" };
 
-  const { data: profile } = await supabase.from("profiles").select("papel").eq("id", user.id).single();
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("papel, colaborador_id")
+    .eq("id", user.id)
+    .single();
   if (profile?.papel !== "admin") {
     return { error: "Apenas administradores podem alterar o logo." };
   }
@@ -200,7 +208,7 @@ export async function removerLogo() {
       logo_path: null,
       logo_maskable_path: null,
       logo_icon_path: null,
-      logo_atualizado_por: user.id,
+      logo_atualizado_por: profile.colaborador_id,
       logo_atualizado_em: new Date().toISOString(),
     })
     .eq("id", true);
