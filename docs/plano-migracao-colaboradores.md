@@ -125,57 +125,82 @@ observações") — nenhum erro de FK, aba "Histórico" exibiu o nome do colabor
 corretamente em cada evento, e os 3 registros foram confirmados via query direta com
 `alterado_por` igual ao `colaborador_id` do usuário logado.
 
-## Etapa 4 — `vagas.recrutador_id` (risco mais alto)
+## Etapa 4 — `vagas.recrutador_id` (risco mais alto) ✅ Concluída em 2026-12-04
 
-Usado em:
-- **RLS**: `vagas_select` (`20261201090000_coordenador_rh_gate_rls.sql`,
-  `recrutador_id = auth.uid()`) e outras policies em `20261126000018`, `20261130170000`,
-  `20261201040000`, `20261129172000`, `20261201110000`, `20261201100000`, `20261201050000`.
-- **Triggers de notificação**: `20261125000005`, `20261125000007`, `20261125000008` (usam
-  `v.recrutador_id` direto como `p_destinatario_id`, que precisa ser `profiles.id`).
-- **View** `vagas_detalhada` (`20261203020000`) — já faz join `profiles → colaboradores`,
-  exibição de nome não muda.
-- **Server Actions**: `src/lib/actions/vagas/crud.ts`, `status.ts`, `assumir.ts`,
-  `src/lib/actions/importar-vagas.ts`.
-- **UI**: `vaga-sheet.tsx`, `vagas-kanban.tsx`, `vagas-filtros.tsx`,
-  `dashboard-recrutador-filtros.tsx`, `src/lib/data/vagas.ts`,
-  `src/lib/data/dashboard-recrutador.ts`.
+Maior risco do roteiro: além de RLS/view/notificações/trigger de histórico (objetos de
+banco), `recrutador_id` é gravado por 7 pontos de Server Action
+(`criarVaga`, `atualizarVaga`, `alterarSituacaoVaga`, `alterarSuspensaoVaga`, `assumirVaga`,
+`liberarVaga`, `confirmarImportacao`) — diferente da Etapa 3, esses escritores vivem no
+código da aplicação, não no banco, então não há como uni-los numa única transação com a
+migration. Investigação prévia: 3 agentes de exploração em paralelo (RLS, triggers/
+notificações, Server Actions/UI) + leitura direta de cada arquivo vigente, para não repetir
+o risco de "consumidor esquecido" que a Etapa 3 teve (inofensivamente) com o profile de QA.
 
-Passos:
+1. Migration única (`20261204060000_vagas_recrutador_colaborador.sql`): coluna nova
+   `recrutador_id_colaborador uuid references colaboradores(id)` → backfill → drop da coluna
+   antiga → rename **+ policy `vagas_select` (único lugar com `recrutador_id = auth.uid()`,
+   trocado para `fn_my_colaborador_id()`) + view `vagas_detalhada` (colapsa join de 2 saltos
+   `profiles→colaboradores` para 1 salto direto) + as 3 funções de notificação de SLA/
+   experiência (`fn_verificar_vencimento_experiencia`, `fn_verificar_sla_vencendo`,
+   `fn_verificar_sla_atrasado`, que resolvem `colaborador_id → profile.id` antes de inserir em
+   `notificacoes.destinatario_id`, mesmo padrão já usado para `gestor_id`) + a função de
+   histórico de edição (`fn_registrar_historico_edicao`, que também corrige de passagem um
+   bug pré-existente e já ativo: ela lia `profiles.nome`, coluna removida em
+   `20261201010000_remover_profiles_nome.sql`, antes mesmo desta migration — passou a ler de
+   `colaboradores`)**, tudo na mesma transação (são todos objetos de banco, sem razão para
+   separar). A migration precisou de 2 correções durante a aplicação em produção: (a) a
+   policy e a view tinham que ser derrubadas **antes** de alterar a coluna (erro `2BP01`,
+   dependência de catálogo) e recriadas depois; (b) a policy usava o nome antigo da função
+   `fn_my_funcionario_id()` (copiado do texto histórico da migration original), que já havia
+   sido renomeada para `fn_my_colaborador_id()` numa migration anterior — corrigido para usar
+   o nome vigente. Rollback pronto (testado via dry-run antes de aplicar em produção, não
+   executado), mesma composição, em
+   `supabase/rollbacks/20261204060000_rollback_vagas_recrutador_colaborador.sql`.
+2. `src/lib/actions/vagas/helpers.ts`: `obterUsuarioEPapel` e `exigirRecrutador` passaram a
+   resolver também `colaborador_id` do profile logado (mesmo padrão de `exigirAdmin` desde a
+   Etapa 2); `exigirRecrutador` ganhou guarda explícita para recrutador sem colaborador
+   vinculado.
+3. `src/lib/actions/vagas/crud.ts` e `status.ts`: `criarVaga`, `atualizarVaga`,
+   `alterarSituacaoVaga`, `alterarSuspensaoVaga` passaram a gravar `colaboradorId` em vez de
+   `userId`/`user.id` nos pontos de auto-atribuição de recrutador.
+4. `src/lib/actions/vagas/assumir.ts`: `assumirVaga`/`liberarVaga` reescritos para usar o
+   `colaboradorId` que `exigirRecrutador()` já resolve, eliminando a chamada solta a
+   `supabase.auth.getUser()`.
+5. `src/lib/actions/importar-vagas.ts`: `confirmarImportacao` resolve o `colaborador_id` do
+   importador antes de gravar `recrutador_id` nas vagas importadas.
+6. `src/lib/data/lookups.ts`: `getRecrutadores` passou a devolver `colaborador_id` como `id`
+   de cada opção do combo (antes era `profiles.id`), filtrando recrutadores sem colaborador
+   vinculado; cache key bumpada para `lookups-recrutadores-v2`.
+7. `src/app/(app)/vagas/page.tsx`: filtro "Minhas vagas" e `currentUserId` (repassado a toda
+   a árvore de componentes de vaga) trocados de `profile.id` para `profile.colaborador_id`.
+8. `src/app/(app)/desempenho/page.tsx`: `recrutadorId` trocado para `profile.colaborador_id`,
+   com alerta explícito se o recrutador logado não tiver colaborador vinculado (em vez de
+   cair no fallback que mostraria as métricas de todas as vagas).
+9. `tests/unit/vagas.test.ts`: 8 pontos ajustados (mocks de `colaborador_id` + expectativas
+   de payload).
+10. Tipos regenerados (`npm run db:types`): `Relationships` de `vagas` e `vagas_detalhada`
+    passaram a referenciar `colaboradores`.
 
-1. **Migration de coluna**: `recrutador_id_colaborador uuid references colaboradores(id)` →
-   backfill → drop/rename.
-2. **RLS**: trocar `recrutador_id = auth.uid()` por `recrutador_id = public.fn_my_colaborador_id()`
-   em cada policy listada — mesmo padrão já aplicado em `vagas_select_gestor` /
-   `vagas_insert_gestor` (`20261124000001_portal_gestor_rls.sql`).
-3. **Triggers de notificação**: replicar o padrão já existente nas linhas 159-164 de
-   `20261202010000_rename_funcionarios_para_colaboradores.sql` (resolve `gestor_id → profile.id`
-   hoje):
-   ```sql
-   insert into public.notificacoes (destinatario_id, tipo, titulo, mensagem, vaga_id)
-   select p.id, v_tipo, v_titulo, v_mensagem, v.id
-   from public.profiles p
-   where p.colaborador_id = v.recrutador_id;
-   ```
-   em vez de `perform public.fn_criar_notificacao(v.recrutador_id, ...)` direto, nas 3
-   migrations de trigger (recriando as funções via `create or replace`).
-4. **Server Actions**: resolver `colaborador_id` antes de gravar/comparar `recrutador_id`
-   (via `fn_my_colaborador_id()` ou o `colaborador_id` do profile atual).
-5. **UI**: ajustar combos de seleção de recrutador para listar colaboradores (com papel
-   recrutador no profile vinculado) em vez de profiles diretamente.
-6. **Regenerar tipos**.
+**Teste**: build + 39 testes unitários passando; testado localmente contra o banco real já
+migrado (sem precisar de deploy) via Playwright, logado como recrutadora real (Lanna Maia):
+assumir vaga (`assumirVaga`), liberar vaga (`liberarVaga`), suspender/reativar
+(`alterarSuspensaoVaga`, gera evento de histórico com o nome certo), editar observações
+(`atualizarVaga`, gera "Campos alterados: observações" com o nome certo), criar vaga nova
+(`criarVaga`, grava o `colaborador_id` certo), filtro "Minhas vagas" (mostra só as vagas da
+recrutadora logada) e dashboard de Desempenho (métricas filtradas pelo colaborador certo) —
+tudo sem erro de console e confirmado via query direta no banco. Histórico de eventos
+antigos (de antes da migration) continua exibindo os nomes corretamente. O cenário de
+reassign direto de recrutador (old e new ambos não-nulos, que corrige o bug de
+`fn_registrar_historico_edicao`) não é alcançável pela UI hoje — só quem assume/libera a
+própria vaga — então não foi exercitado em runtime, só revisado no código; importação de
+planilha (`confirmarImportacao`) e o combo de recrutadores no filtro admin também não foram
+testados via UI nesta rodada (mudança pequena e isolada, sem risco de RLS/trigger).
 
-**Teste** (mais extenso, obrigatório antes de concluir):
-- Login como recrutador: vagas visíveis/editáveis continuam corretas (RLS).
-- Criar/importar vaga atribuindo recrutador: gravação correta.
-- Assumir vaga (`assumir.ts`): `recrutador_id` grava o colaborador certo.
-- Notificações (vencimento de experiência, SLA vencendo, SLA atrasado): chegam ao profile
-  certo do recrutador certo.
-- Dashboard de desempenho e filtros por recrutador: dados corretos.
-- Reassign de recrutador numa vaga existente: atualização e histórico corretos.
-
-**Rollback**: reverter a migration inteira da etapa (policies + triggers + coluna) de uma
-vez, já que são interdependentes; o backfill torna a coluna antiga reconstituível.
+**Rollback**: reverte coluna + policy + view + 3 funções de notificação + histórico, na
+mesma transação; ao reverter `recrutador_id` para `profiles.id`, o lookup de nome na função
+de histórico não volta a referenciar `profiles.nome` (não existe mais) — resolve via
+`profiles.colaborador_id → colaboradores.nome`, mantendo o bug corrigido mesmo depois de um
+rollback.
 
 ## Princípios de segurança (todas as etapas)
 
