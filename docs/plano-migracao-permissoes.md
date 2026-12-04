@@ -104,10 +104,12 @@ de SQL (policies, triggers) durante a migração.
    - `admin` → `is_superadmin = true`. Bypassa qualquer `fn_has_permissao(...)`, inclusive em
      módulos futuros (ex: Financeiro), sem precisar de seed/backfill adicional quando esses
      módulos forem criados.
-   - `diretoria` → continua sem ser superadmin. Recebe `rh.admin` e `rh.usuarios.gerenciar`
+   - `diretoria` → continua sem ser superadmin. Recebe `rh.vagas.aprovar_diretoria`
      via `profile_permissoes`, igual a qualquer outro papel — sujeito a checagem permissão por
      permissão. **Não** ganha acesso automático a um módulo novo; alguém precisa inserir
-     explicitamente as permissões desse módulo para ele.
+     explicitamente as permissões desse módulo para ele. `rh.admin` **não** é mais concedido a
+     nenhum papel comum — seu único uso correto é como sinônimo de superadmin, já coberto por
+     `is_superadmin` (ver "Correção A2 (nº2)" mais abaixo).
    - Isso corrige a inconsistência de hoje (diretoria tratado como admin em algumas telas e
      não em outras) na direção de "diretoria não é superusuário", não na direção oposta.
 2. **Convenção de nomenclatura**: `modulo.recurso.acao` (ex: `rh.vagas.aprovar_gerente`,
@@ -132,7 +134,7 @@ regressão.
 | Papel atual | Resultado no modelo novo |
 |---|---|
 | `admin` | `is_superadmin = true` (sem linha em `profile_permissoes`) |
-| `diretoria` | `rh.admin`, `rh.usuarios.gerenciar` (via `profile_permissoes`, não é superadmin) |
+| `diretoria` | `rh.vagas.aprovar_diretoria` (via `profile_permissoes`, não é superadmin; **não** recebe `rh.usuarios.gerenciar` nem `rh.admin` — hoje só `vagas/helpers.ts#exigirAdmin` trata diretoria como admin, e só para aprovar vaga; as demais checagens de admin bloqueiam diretoria) |
 | `recrutador` | `rh.vagas.recrutar`, `rh.cadastros.editar` |
 | `coordenador_rh` | `rh.vagas.aprovar_rh` |
 | `gerente` | `rh.vagas.aprovar_gerente` |
@@ -140,17 +142,19 @@ regressão.
 
 ## Nível 1 — Infra (aditivo, zero risco)
 
-**Etapa A1 — Schema novo**
+**Etapa A1 — Schema novo** ✅ aplicada em produção em 2026-12-04
 - Migration criando `permissoes` e `profile_permissoes`.
 - Migration adicionando a coluna `profiles.is_superadmin boolean not null default false`.
 - Seed do catálogo inicial (tabela de mapeamento acima).
+- `rh.vagas.aprovar_diretoria` foi adicionada depois, pela "Correção A2 (nº2)" abaixo — não fez
+  parte do seed original desta etapa.
 
 **Rollback A1**: migration inversa remove primeiro os vínculos e as duas tabelas novas, e
 remove a coluna `is_superadmin` de `profiles`, incluindo policies/funções auxiliares criadas
 nesta etapa, se houver. Só pode ser aplicada antes de qualquer etapa que passe a depender
 delas. Como é aditiva, não altera `profiles.papel` nem os dados de autorização em uso.
 
-**Etapa A2 — Backfill**
+**Etapa A2 — Backfill** ✅ aplicada em produção em 2026-12-04
 - Para cada `profile` com `papel = 'admin'`, setar `is_superadmin = true` (sem inserir em
   `profile_permissoes`).
 - Para os demais papéis (incluindo `diretoria`), inserir as permissões equivalentes ao `papel`
@@ -163,10 +167,52 @@ eventualmente tenham sido atribuídos depois por outro fluxo. Antes do backfill,
 conjunto de linhas e de profiles marcados como superadmin (ou usar um marcador de origem na
 migration) para que a reversão não dependa de inferir o que pertencia a ele.
 
-**Etapa A3 — Helper único no app**
-- Criar `src/lib/auth/permissoes.ts` com `exigirPermissao(permissao)` e
-  `temPermissao(profile, permissao)`.
-- Ainda não é chamado por ninguém em produção — só criado e testado isoladamente.
+**Correção A2 — diretoria não recebe `rh.usuarios.gerenciar`** ✅ aplicada em produção em
+2026-12-04
+- O backfill original (migration `20261204080000`) deu `rh.admin` **e**
+  `rh.usuarios.gerenciar` para `diretoria`, seguindo a tabela de mapeamento. Mas o código real
+  hoje distingue dois escopos de "admin": `vagas/helpers.ts#exigirAdmin` libera `admin` **e**
+  `diretoria` (aprovação de vaga, notificações administrativas), enquanto
+  `usuarios.ts#exigirAdmin` libera **só** `admin` (diretoria não cria/edita/redefine senha de
+  usuário — ver comentário em `usuarios.ts:13-14`).
+- Se a Etapa B2 trocasse `usuarios.ts#exigirAdmin` por `temPermissao(profile, 'rh.admin')` sem
+  essa correção, diretoria passaria a poder gerenciar usuários — regressão de permissão, não
+  prevista pelo plano original.
+- Migration `20261204090000_permissoes_fix_diretoria.sql` remove apenas o vínculo
+  `rh.usuarios.gerenciar` dos profiles `diretoria`. `rh.admin` permanece. Nenhum outro papel é
+  afetado.
+- Nada no app lê `profile_permissoes` ainda, então isso continua sendo puramente aditivo/dados
+  — zero mudança de comportamento visível até a B2.
+
+**Correção A2 (nº2) — diretoria usa `rh.vagas.aprovar_diretoria`, não `rh.admin`** ✅ aplicada
+em produção em 2026-12-04
+- A A2 original deu `rh.admin` para diretoria, seguindo a tabela de mapeamento. Mas conferindo
+  o código real, a equivalência "admin = diretoria" existe só em **um** lugar:
+  `vagas/helpers.ts#exigirAdmin`, usado apenas por `vagas/aprovacao.ts` (aprovação de vaga).
+  Todas as outras checagens de admin do sistema (`usuarios.ts#exigirAdmin`,
+  `notificacoes.ts#exigirAdmin`, `config.ts` — alterar logo —, `configuracoes/page.tsx`,
+  `usuarios/page.tsx`) liberam **só** `papel === 'admin'`, sem diretoria.
+- `rh.admin` como nome sugere poder geral de admin, mas o poder real de diretoria é só aprovar
+  vaga numa etapa específica. Se o B2 usasse `rh.admin` como critério em qualquer uma dessas
+  outras checagens, diretoria ganharia acesso indevido (trocar logo, configurar notificações,
+  gerenciar usuários) no momento do deploy — regressão de permissão.
+- Migration `20261204100000_permissoes_fix_diretoria_admin.sql` cria a permissão
+  `rh.vagas.aprovar_diretoria` (mesmo padrão de `rh.vagas.aprovar_rh` / `rh.vagas.aprovar_gerente`),
+  vincula aos profiles `diretoria` e remove o vínculo `rh.admin` deles. `rh.admin` deixa de ser
+  concedido a qualquer papel comum — seu único uso correto passa a ser como sinônimo de
+  superadmin, já coberto por `is_superadmin`. Rollback em
+  `supabase/rollbacks/20261204100000_rollback_permissoes_fix_diretoria_admin.sql`.
+- Nada no app lê `profile_permissoes` ainda — puramente aditivo/dados, zero mudança de
+  comportamento visível até a B2.
+
+**Etapa A3 — Helper único no app** ✅ feita em 2026-12-04 (código, sem migration/push)
+- Criado `src/lib/auth/permissoes.ts` com `exigirPermissao(permissao)` e
+  `temPermissao(profile, permissao)`. `temPermissao` dá bypass para `is_superadmin`; senão,
+  checa `profile_permissoes`. `exigirPermissao` segue o mesmo formato `{ error }` dos
+  `exigirAdmin`/`exigirRecrutador` existentes em `vagas/helpers.ts`, para facilitar a troca na
+  Etapa B2.
+- Ainda não é chamado por ninguém em produção — só criado; typecheck (`tsc --noEmit`) passou
+  limpo. Nenhum comportamento do app muda.
 
 **Rollback A3**: reverter o commit/deploy que adicionou o helper; não há alteração no banco.
 
@@ -190,9 +236,16 @@ mantendo `permissoes` e `profile_permissoes` intactas. Reverter uma função/pol
 somente aquela troca causou o problema; não avançar enquanto a validação não passar.
 
 **Etapa B2 — Server Actions**
-- Trocar as 3 implementações duplicadas de `exigirAdmin` (`usuarios.ts`, `notificacoes.ts`,
-  `vagas/helpers.ts`) e `exigirRecrutador`/`exigirCoordenadorRH`/`exigirGerenteDaUnidade`
-  (`vagas/helpers.ts`) para usar o helper único da Etapa A3.
+- Trocar as 4 implementações duplicadas de `exigirAdmin` (`usuarios.ts`, `notificacoes.ts`,
+  `config.ts`, `vagas/helpers.ts`) e `exigirRecrutador`/`exigirCoordenadorRH`/
+  `exigirGerenteDaUnidade` (`vagas/helpers.ts`) para usar o helper único da Etapa A3.
+- **Atenção à distinção**: `usuarios.ts`, `notificacoes.ts`, `config.ts` (e as checagens
+  equivalentes em `configuracoes/page.tsx` e `usuarios/page.tsx`, na Etapa C2) devem virar
+  checagem direta de `profile.is_superadmin` — **sem** passar por `temPermissao`, já que
+  diretoria nunca deve acessá-las. Só `vagas/helpers.ts#exigirAdmin` vira
+  `temPermissao(profile, 'rh.vagas.aprovar_diretoria')` (admin continua passando pelo bypass de
+  `is_superadmin`). Usar `rh.admin` em qualquer uma dessas checagens seria a regressão descrita
+  na "Correção A2 (nº2)".
 
 **Rollback B2**: reverter o deploy/commit das Server Actions para as verificações anteriores
 baseadas em `papel`. As tabelas novas permanecem no banco e as funções SQL de B1 podem continuar
