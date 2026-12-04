@@ -166,7 +166,7 @@ export function NotificacaoBell({
       });
     }
     setOpen(false);
-    if (["vaga_pendente_aprovacao", "vaga_pendente_rh"].includes(notificacao.tipo)) {
+    if (["vaga_pendente_aprovacao", "vaga_pendente_gerente", "vaga_pendente_rh"].includes(notificacao.tipo)) {
       router.push(notificacao.vaga_id ? `/aprovacoes?vaga=${notificacao.vaga_id}` : "/aprovacoes");
     }
   }
