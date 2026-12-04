@@ -19,7 +19,7 @@ export async function criarVaga(values: VagaFormValues) {
   // então fica sem recrutador_id para o primeiro recrutador que abrir assumir
   // (mesmo fluxo de auto-assunção usado em atualizarVaga).
   const recrutadorId =
-    usuarioAtual?.papel === "coordenador_rh" ? null : usuarioAtual?.userId ?? null;
+    usuarioAtual?.papel === "coordenador_rh" ? null : usuarioAtual?.colaboradorId ?? null;
 
   const { error } = await supabase.from("vagas").insert({
     unidade_id: data.unidade_id,
@@ -73,6 +73,7 @@ export async function atualizarVaga(id: string, values: VagaFormValues) {
   const usuarioAtual = await obterUsuarioEPapel(supabase);
   const deveAutoAssumir =
     usuarioAtual?.papel === "recrutador" &&
+    !!usuarioAtual.colaboradorId &&
     vagaAnterior?.situacao === "em_aberto" &&
     vagaAnterior?.recrutador_id == null;
 
@@ -112,7 +113,7 @@ export async function atualizarVaga(id: string, values: VagaFormValues) {
       data_admissao: emptyToNull(data.data_admissao),
       observacoes: emptyToNull(data.observacoes),
       ...(situacao ? { situacao } : {}),
-      ...(deveAutoAssumir ? { recrutador_id: usuarioAtual.userId } : {}),
+      ...(deveAutoAssumir ? { recrutador_id: usuarioAtual.colaboradorId } : {}),
     })
     .eq("id", id)
     .select("id")

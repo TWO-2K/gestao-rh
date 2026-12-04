@@ -48,6 +48,16 @@ export async function confirmarImportacao(unidadeId: string, linhas: LinhaBruta[
     data: { user },
   } = await supabase.auth.getUser();
 
+  let colaboradorId: string | null = null;
+  if (user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("colaborador_id")
+      .eq("id", user.id)
+      .single();
+    colaboradorId = profile?.colaborador_id ?? null;
+  }
+
   const { error } = await supabase.from("vagas").insert(
     validas.map((l) => ({
       unidade_id: unidadeId,
@@ -65,7 +75,7 @@ export async function confirmarImportacao(unidadeId: string, linhas: LinhaBruta[
       data_fechamento: l.dados!.data_fechamento,
       data_admissao: l.dados!.data_admissao,
       observacoes: l.dados!.observacoes,
-      recrutador_id: user?.id ?? null,
+      recrutador_id: colaboradorId,
       ...(l.dados!.situacao === "cancelado"
         ? { data_cancelamento: new Date().toISOString().slice(0, 10) }
         : {}),

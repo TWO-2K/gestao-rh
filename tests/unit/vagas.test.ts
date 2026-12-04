@@ -195,7 +195,7 @@ describe("alterarSituacaoVaga", () => {
     mock.queueResult({
       data: { situacao: "em_aberto", gestor_id: null, numero: 1, recrutador_id: null, cargos: null },
     }); // vagaAnterior
-    mock.queueResult({ data: { papel: "recrutador" } }); // obterUsuarioEPapel: profiles
+    mock.queueResult({ data: { papel: "recrutador", colaborador_id: "colab-1" } }); // obterUsuarioEPapel: profiles
     mock.queueResult({ error: null }); // update
 
     const result = await alterarSituacaoVaga("vaga-1", "fechado", {
@@ -206,7 +206,7 @@ describe("alterarSituacaoVaga", () => {
     expect(result.error).toBeNull();
     expect(mock.updates[0].payload).toMatchObject({
       situacao: "fechado",
-      recrutador_id: "user-1",
+      recrutador_id: "colab-1",
     });
   });
 
@@ -222,7 +222,7 @@ describe("alterarSituacaoVaga", () => {
         cargos: null,
       },
     }); // vagaAnterior
-    mock.queueResult({ data: { papel: "recrutador" } }); // obterUsuarioEPapel: profiles
+    mock.queueResult({ data: { papel: "recrutador", colaborador_id: "colab-1" } }); // obterUsuarioEPapel: profiles
     mock.queueResult({ error: null }); // update
 
     const result = await alterarSituacaoVaga("vaga-1", "fechado", {
@@ -468,7 +468,7 @@ describe("assumirVaga / liberarVaga", () => {
   it("assumirVaga informa quando outro recrutador já assumiu (corrida)", async () => {
     const mock = createSupabaseMock();
     serverMock.createClient.mockResolvedValue(mock.supabase);
-    mock.queueResult({ data: { papel: "recrutador" } }); // exigirRecrutador
+    mock.queueResult({ data: { papel: "recrutador", colaborador_id: "colab-1" } }); // exigirRecrutador
     mock.queueResult({ data: null }); // update().eq().is().select().maybeSingle() -> ninguém elegível
 
     const result = await assumirVaga("vaga-1");
@@ -479,7 +479,7 @@ describe("assumirVaga / liberarVaga", () => {
   it("liberarVaga recusa quem não é o recrutador responsável", async () => {
     const mock = createSupabaseMock();
     serverMock.createClient.mockResolvedValue(mock.supabase);
-    mock.queueResult({ data: { papel: "recrutador" } }); // exigirRecrutador
+    mock.queueResult({ data: { papel: "recrutador", colaborador_id: "colab-1" } }); // exigirRecrutador
     mock.queueResult({ data: null }); // update().eq(id).eq(recrutador_id=user).maybeSingle() -> não bateu
 
     const result = await liberarVaga("vaga-1");
@@ -522,20 +522,20 @@ describe("alterarSuspensaoVaga", () => {
     const mock = createSupabaseMock();
     serverMock.createClient.mockResolvedValue(mock.supabase);
     mock.queueResult({ data: { situacao: "em_aberto", recrutador_id: null } }); // vagaAtual
-    mock.queueResult({ data: { papel: "recrutador" } }); // obterUsuarioEPapel: profiles
+    mock.queueResult({ data: { papel: "recrutador", colaborador_id: "colab-1" } }); // obterUsuarioEPapel: profiles
     mock.queueResult({ error: null }); // update
 
     const result = await alterarSuspensaoVaga("vaga-1", true, "aguardando orçamento");
 
     expect(result.error).toBeNull();
-    expect(mock.updates[0].payload).toMatchObject({ suspensa: true, recrutador_id: "user-1" });
+    expect(mock.updates[0].payload).toMatchObject({ suspensa: true, recrutador_id: "colab-1" });
   });
 
   it("não sobrescreve o recrutador já assumido ao suspender", async () => {
     const mock = createSupabaseMock();
     serverMock.createClient.mockResolvedValue(mock.supabase);
     mock.queueResult({ data: { situacao: "em_aberto", recrutador_id: "outro-recrutador" } }); // vagaAtual
-    mock.queueResult({ data: { papel: "recrutador" } }); // obterUsuarioEPapel: profiles
+    mock.queueResult({ data: { papel: "recrutador", colaborador_id: "colab-1" } }); // obterUsuarioEPapel: profiles
     mock.queueResult({ error: null }); // update
 
     const result = await alterarSuspensaoVaga("vaga-1", true, "aguardando orçamento");
@@ -553,6 +553,7 @@ describe("criarVaga", () => {
   it("nasce sempre em_aberto, independente do motivo, e grava o recrutador autenticado", async () => {
     const mock = createSupabaseMock();
     serverMock.createClient.mockResolvedValue(mock.supabase);
+    mock.queueResult({ data: { papel: "recrutador", colaborador_id: "colab-1" } }); // obterUsuarioEPapel: profiles
     mock.queueResult({ error: null }); // insert direto (sem select)
 
     const result = await criarVaga(valoresVagaForm({ motivo: "aumento_de_quadro" }));
@@ -560,7 +561,7 @@ describe("criarVaga", () => {
     expect(result.error).toBeNull();
     expect(mock.inserts[0].payload).toMatchObject({
       situacao: "em_aberto",
-      recrutador_id: "user-1",
+      recrutador_id: "colab-1",
     });
   });
 
@@ -600,13 +601,13 @@ describe("atualizarVaga", () => {
     mock.queueResult({
       data: { situacao: "em_aberto", gestor_id: "func-1", numero: 1, recrutador_id: null, cargos: null },
     }); // vagaAnterior
-    mock.queueResult({ data: { papel: "recrutador" } }); // obterUsuarioEPapel: profiles
+    mock.queueResult({ data: { papel: "recrutador", colaborador_id: "colab-1" } }); // obterUsuarioEPapel: profiles
     mock.queueResult({ data: { id: "vaga-1" }, error: null }); // update
 
     const result = await atualizarVaga("vaga-1", valoresVagaForm());
 
     expect(result.error).toBeNull();
-    expect(mock.updates[0].payload).toMatchObject({ recrutador_id: "user-1" });
+    expect(mock.updates[0].payload).toMatchObject({ recrutador_id: "colab-1" });
   });
 
   it("não sobrescreve o recrutador já assumido ao editar a vaga", async () => {
@@ -621,7 +622,7 @@ describe("atualizarVaga", () => {
         cargos: null,
       },
     }); // vagaAnterior
-    mock.queueResult({ data: { papel: "recrutador" } }); // obterUsuarioEPapel: profiles
+    mock.queueResult({ data: { papel: "recrutador", colaborador_id: "colab-1" } }); // obterUsuarioEPapel: profiles
     mock.queueResult({ data: { id: "vaga-1" }, error: null }); // update
 
     const result = await atualizarVaga("vaga-1", valoresVagaForm());

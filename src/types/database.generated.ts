@@ -620,10 +620,10 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "vagas_recrutador_id_fkey"
+            foreignKeyName: "vagas_recrutador_id_colaborador_fkey"
             columns: ["recrutador_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "colaboradores"
             referencedColumns: ["id"]
           },
           {
@@ -713,10 +713,10 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "vagas_recrutador_id_fkey"
+            foreignKeyName: "vagas_recrutador_id_colaborador_fkey"
             columns: ["recrutador_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "colaboradores"
             referencedColumns: ["id"]
           },
           {

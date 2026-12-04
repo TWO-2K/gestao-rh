@@ -34,6 +34,7 @@ export async function alterarSituacaoVaga(
   const usuarioAtual = await obterUsuarioEPapel(supabase);
   const deveAutoAssumir =
     usuarioAtual?.papel === "recrutador" &&
+    !!usuarioAtual.colaboradorId &&
     vagaAnterior?.situacao === "em_aberto" &&
     vagaAnterior?.recrutador_id == null;
 
@@ -41,7 +42,7 @@ export async function alterarSituacaoVaga(
     .from("vagas")
     .update({
       situacao,
-      ...(deveAutoAssumir ? { recrutador_id: usuarioAtual.userId } : {}),
+      ...(deveAutoAssumir ? { recrutador_id: usuarioAtual.colaboradorId } : {}),
       ...(situacao === "cancelado"
         ? {
             data_cancelamento: extra?.data_cancelamento ?? new Date().toISOString().slice(0, 10),
@@ -189,6 +190,7 @@ export async function alterarSuspensaoVaga(
   const deveAutoAssumir =
     suspensa &&
     usuarioAtual?.papel === "recrutador" &&
+    !!usuarioAtual.colaboradorId &&
     vagaAtual?.situacao === "em_aberto" &&
     vagaAtual?.recrutador_id == null;
 
@@ -200,7 +202,7 @@ export async function alterarSuspensaoVaga(
       ...(!suspensa && vagaAtual?.situacao === "em_aberto"
         ? { data_abertura: new Date().toISOString().slice(0, 10) }
         : {}),
-      ...(deveAutoAssumir ? { recrutador_id: usuarioAtual.userId } : {}),
+      ...(deveAutoAssumir ? { recrutador_id: usuarioAtual.colaboradorId } : {}),
     })
     .eq("id", id);
 

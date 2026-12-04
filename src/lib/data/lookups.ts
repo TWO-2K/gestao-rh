@@ -170,19 +170,20 @@ export const getRecrutadores = unstable_cache(
     const supabase = createAdminClient();
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, colaboradores(nome)")
+      .select("colaborador_id, colaboradores(nome)")
       .eq("papel", "recrutador")
+      .not("colaborador_id", "is", null)
       .order("nome", { referencedTable: "colaboradores" });
     if (error) {
       console.error("getRecrutadores: falha ao buscar recrutadores", error);
       throw error;
     }
     return (data ?? []).map((p) => ({
-      id: p.id,
+      id: p.colaborador_id as string,
       nome: (p.colaboradores as { nome: string } | null)?.nome ?? "—",
     }));
   },
-  ["lookups-recrutadores"],
+  ["lookups-recrutadores-v2"],
   { tags: ["recrutadores"], revalidate: 300 }
 );
 

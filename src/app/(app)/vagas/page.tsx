@@ -73,7 +73,7 @@ export default async function VagasPage({
     data_abertura_de: params.data_abertura_de,
     data_abertura_ate: params.data_abertura_ate,
     recrutador_id: isRecrutador
-      ? (params.minhas === "sim" ? profile.id : undefined)
+      ? (params.minhas === "sim" ? profile.colaborador_id ?? undefined : undefined)
       : (isAdmin ? params.recrutador_id : undefined),
   };
 
@@ -194,7 +194,7 @@ export default async function VagasPage({
           isGestor={isGestor}
           isCoordenadorRH={isCoordenadorRH}
           somenteLeitura={somenteLeitura}
-          currentUserId={profile.id}
+          currentUserId={profile.colaborador_id ?? undefined}
           unidades={unidades}
           cargos={cargos}
           setores={setores}
@@ -236,7 +236,7 @@ async function VagasConteudo({
   isGestor: boolean;
   isCoordenadorRH: boolean;
   somenteLeitura: boolean;
-  currentUserId: string;
+  currentUserId: string | undefined;
   unidades: Awaited<ReturnType<typeof getUnidades>>;
   cargos: Awaited<ReturnType<typeof getCargos>>;
   setores: Awaited<ReturnType<typeof getSetores>>;

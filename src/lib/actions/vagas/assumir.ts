@@ -9,14 +9,9 @@ export async function assumirVaga(id: string) {
   if (guard.error) return guard;
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "Não autenticado" };
-
   const { data, error } = await supabase
     .from("vagas")
-    .update({ recrutador_id: user.id })
+    .update({ recrutador_id: guard.colaboradorId })
     .eq("id", id)
     .is("recrutador_id", null)
     .select("id")
@@ -40,16 +35,11 @@ export async function liberarVaga(id: string) {
   if (guard.error) return guard;
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "Não autenticado" };
-
   const { data, error } = await supabase
     .from("vagas")
     .update({ recrutador_id: null })
     .eq("id", id)
-    .eq("recrutador_id", user.id)
+    .eq("recrutador_id", guard.colaboradorId)
     .select("id")
     .maybeSingle();
 

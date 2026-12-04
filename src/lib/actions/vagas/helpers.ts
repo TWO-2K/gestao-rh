@@ -133,11 +133,15 @@ export async function obterUsuarioEPapel(supabase: Awaited<ReturnType<typeof cre
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("papel")
+    .select("papel, colaborador_id")
     .eq("id", user.id)
     .single();
 
-  return { userId: user.id, papel: profile?.papel ?? null };
+  return {
+    userId: user.id,
+    papel: profile?.papel ?? null,
+    colaboradorId: profile?.colaborador_id ?? null,
+  };
 }
 
 export async function exigirRecrutador() {
@@ -149,12 +153,15 @@ export async function exigirRecrutador() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("papel")
+    .select("papel, colaborador_id")
     .eq("id", user.id)
     .single();
 
   if (profile?.papel !== "recrutador") {
     return { error: "Sem permissão" } as const;
   }
-  return { error: null } as const;
+  if (!profile.colaborador_id) {
+    return { error: "Seu usuário não está vinculado a um colaborador." } as const;
+  }
+  return { error: null, colaboradorId: profile.colaborador_id } as const;
 }

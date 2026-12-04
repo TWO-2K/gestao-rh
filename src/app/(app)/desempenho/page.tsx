@@ -32,7 +32,8 @@ export default async function DesempenhoPage({
     isAdmin && params.recrutador_id && recrutadores.some((r) => r.id === params.recrutador_id)
       ? params.recrutador_id
       : undefined;
-  const recrutadorId = isRecrutador ? profile.id : recrutadorIdValido;
+  const recrutadorId = isRecrutador ? profile.colaborador_id ?? undefined : recrutadorIdValido;
+  const recrutadorSemColaborador = isRecrutador && !profile.colaborador_id;
 
   const filtro: MetricasRecrutadorFiltro = {
     data_abertura_de: params.data_abertura_de,
@@ -60,7 +61,16 @@ export default async function DesempenhoPage({
 
       <DashboardRecrutadorFiltros recrutadores={recrutadores} isAdmin={isAdmin} />
 
-      {!recrutadorId && isAdmin ? (
+      {recrutadorSemColaborador ? (
+        <Alert>
+          <Users className="size-4" />
+          <AlertTitle>Usuário sem colaborador vinculado</AlertTitle>
+          <AlertDescription>
+            Seu usuário não está vinculado a um colaborador, então não é possível calcular
+            suas métricas. Fale com um administrador.
+          </AlertDescription>
+        </Alert>
+      ) : !recrutadorId && isAdmin ? (
         <Alert>
           <Users className="size-4" />
           <AlertTitle>Nenhum recrutador selecionado</AlertTitle>
