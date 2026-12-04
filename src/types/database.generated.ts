@@ -310,6 +310,56 @@ export type Database = {
           },
         ]
       }
+      permissoes: {
+        Row: {
+          descricao: string
+          id: string
+          modulo: string
+        }
+        ComputedFields: never
+        Insert: {
+          descricao: string
+          id: string
+          modulo: string
+        }
+        Update: {
+          descricao?: string
+          id?: string
+          modulo?: string
+        }
+        Relationships: []
+      }
+      profile_permissoes: {
+        Row: {
+          permissao_id: string
+          profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          permissao_id: string
+          profile_id: string
+        }
+        Update: {
+          permissao_id?: string
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_permissoes_permissao_id_fkey"
+            columns: ["permissao_id"]
+            isOneToOne: false
+            referencedRelation: "permissoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profile_permissoes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profile_unidades: {
         Row: {
           profile_id: string
@@ -346,6 +396,7 @@ export type Database = {
           colaborador_id: string | null
           created_at: string
           id: string
+          is_superadmin: boolean
           papel: Database["public"]["Enums"]["papel_usuario"]
         }
         ComputedFields: never
@@ -353,12 +404,14 @@ export type Database = {
           colaborador_id?: string | null
           created_at?: string
           id: string
+          is_superadmin?: boolean
           papel?: Database["public"]["Enums"]["papel_usuario"]
         }
         Update: {
           colaborador_id?: string | null
           created_at?: string
           id?: string
+          is_superadmin?: boolean
           papel?: Database["public"]["Enums"]["papel_usuario"]
         }
         Relationships: [

@@ -53,11 +53,20 @@ create table public.profile_permissoes (
   permissao_id text not null references public.permissoes(id),
   primary key (profile_id, permissao_id)
 );
+
+-- Marca o superusuário real do sistema — bypassa qualquer checagem de permissão,
+-- inclusive em módulos futuros, sem precisar de seed/backfill por módulo novo.
+alter table public.profiles
+  add column is_superadmin boolean not null default false;
 ```
 
 `modulo` fica só como metadado de exibição/agrupamento — a checagem em si nunca filtra por
 módulo, só por `permissao_id`. Um módulo novo (ex: Financeiro) não exige nenhuma mudança de
 schema, só `insert` de novas linhas em `permissoes`.
+
+`is_superadmin` é independente de `papel` e sobrevive ao drop da coluna `papel` na Etapa D2 —
+é a única forma de bypass no modelo novo. Nenhuma outra permissão, inclusive `rh.admin`, dá
+acesso automático a módulos futuros.
 
 ### Função de checagem única (substitui a lógica interna de todas as `fn_is_*`)
 
@@ -70,11 +79,19 @@ stable
 set search_path = public
 as $$
   select exists (
+    select 1 from public.profiles p
+    where p.id = auth.uid() and p.is_superadmin
+  )
+  or exists (
     select 1 from public.profile_permissoes pp
     where pp.profile_id = auth.uid() and pp.permissao_id = p_permissao_id
   );
 $$;
 ```
+
+O bypass de `is_superadmin` é checado primeiro: um superadmin passa em qualquer
+`p_permissao_id`, inclusive um que ainda não existe em `permissoes` (módulo futuro), sem
+precisar de nenhuma linha em `profile_permissoes`.
 
 Toda policy/função que hoje faz `fn_is_admin()`, `fn_is_recrutador()` etc. **mantém o mesmo
 nome e assinatura** — só troca o corpo interno para chamar `fn_has_permissao('rh.admin')`,
@@ -83,22 +100,39 @@ de SQL (policies, triggers) durante a migração.
 
 ### Decisões resolvidas
 
-1. **`diretoria` = mesma permissão que `admin` (`rh.admin`)**, unificando o comportamento hoje
-   inconsistente entre telas. Separar os dois no futuro é mudança de dado, não de schema.
+1. **`admin` é superusuário real; `diretoria` é usuário comum que recebe permissões.**
+   - `admin` → `is_superadmin = true`. Bypassa qualquer `fn_has_permissao(...)`, inclusive em
+     módulos futuros (ex: Financeiro), sem precisar de seed/backfill adicional quando esses
+     módulos forem criados.
+   - `diretoria` → continua sem ser superadmin. Recebe `rh.admin` e `rh.usuarios.gerenciar`
+     via `profile_permissoes`, igual a qualquer outro papel — sujeito a checagem permissão por
+     permissão. **Não** ganha acesso automático a um módulo novo; alguém precisa inserir
+     explicitamente as permissões desse módulo para ele.
+   - Isso corrige a inconsistência de hoje (diretoria tratado como admin em algumas telas e
+     não em outras) na direção de "diretoria não é superusuário", não na direção oposta.
 2. **Convenção de nomenclatura**: `modulo.recurso.acao` (ex: `rh.vagas.aprovar_gerente`,
    `rh.admin`).
 3. **UI de atribuição**: manter "papel" como um preset na tela de usuários (UX igual à de
-   hoje), mas o preset marca um conjunto de permissões por baixo em `profile_permissoes`.
-   Granularidade fina (editar permissão individual) fica para uma fase posterior.
+   hoje), mas o preset marca um conjunto de permissões por baixo em `profile_permissoes` (ou,
+   no caso do preset "admin", marca `is_superadmin = true`). Granularidade fina (editar
+   permissão individual) fica para uma fase posterior.
 4. **`profiles.papel` só é removido na Etapa D2**, depois de confirmado por grep que nada mais
    lê a coluna — mesmo padrão cauteloso das Etapas 0-4 de `plano-migracao-colaboradores.md`.
+   `is_superadmin` não é afetada por essa remoção.
+
+**Nota — efeito sobre notificações**: `src/lib/actions/notificacoes.ts:7-20` tem uma
+implementação de `exigirAdmin()` que hoje checa `profile?.papel !== "admin"`, ou seja, já
+bloqueia `diretoria` (só `admin` passa). Com a decisão acima, esse comportamento **não muda**
+depois da Etapa B2: `diretoria` continua sem acesso a essa rota, porque não é superadmin nesse
+modelo. Vale confirmar isso explicitamente na validação da Etapa B2, para não ser confundido com
+regressão.
 
 ### Mapeamento inicial dos 6 papéis → permissões (seed/backfill)
 
-| Papel atual | Permissões equivalentes (seed) |
+| Papel atual | Resultado no modelo novo |
 |---|---|
-| `admin` | `rh.admin`, `rh.usuarios.gerenciar` |
-| `diretoria` | `rh.admin`, `rh.usuarios.gerenciar` |
+| `admin` | `is_superadmin = true` (sem linha em `profile_permissoes`) |
+| `diretoria` | `rh.admin`, `rh.usuarios.gerenciar` (via `profile_permissoes`, não é superadmin) |
 | `recrutador` | `rh.vagas.recrutar`, `rh.cadastros.editar` |
 | `coordenador_rh` | `rh.vagas.aprovar_rh` |
 | `gerente` | `rh.vagas.aprovar_gerente` |
@@ -108,21 +142,26 @@ de SQL (policies, triggers) durante a migração.
 
 **Etapa A1 — Schema novo**
 - Migration criando `permissoes` e `profile_permissoes`.
+- Migration adicionando a coluna `profiles.is_superadmin boolean not null default false`.
 - Seed do catálogo inicial (tabela de mapeamento acima).
 
-**Rollback A1**: migration inversa remove primeiro os vínculos e depois as duas tabelas,
-incluindo policies/funções auxiliares criadas nesta etapa, se houver. Só pode ser aplicada
-antes de qualquer etapa que passe a depender delas. Como é aditiva, não altera `profiles.papel`
-nem os dados de autorização em uso.
+**Rollback A1**: migration inversa remove primeiro os vínculos e as duas tabelas novas, e
+remove a coluna `is_superadmin` de `profiles`, incluindo policies/funções auxiliares criadas
+nesta etapa, se houver. Só pode ser aplicada antes de qualquer etapa que passe a depender
+delas. Como é aditiva, não altera `profiles.papel` nem os dados de autorização em uso.
 
 **Etapa A2 — Backfill**
-- Para cada `profile` existente, inserir as permissões equivalentes ao `papel` atual.
-- Nada no app lê essas tabelas ainda — puramente aditivo, app continua 100% igual.
+- Para cada `profile` com `papel = 'admin'`, setar `is_superadmin = true` (sem inserir em
+  `profile_permissoes`).
+- Para os demais papéis (incluindo `diretoria`), inserir as permissões equivalentes ao `papel`
+  atual em `profile_permissoes`, sem tocar `is_superadmin`.
+- Nada no app lê essas tabelas/coluna ainda — puramente aditivo, app continua 100% igual.
 
-**Rollback A2**: remover apenas os vínculos criados pelo backfill, sem apagar o catálogo nem
-vínculos que eventualmente tenham sido atribuídos depois por outro fluxo. Antes do backfill,
-registrar seu conjunto de linhas (ou usar um marcador de origem na migration) para que a
-reversão não dependa de inferir quais vínculos pertenciam a ele.
+**Rollback A2**: remover apenas os vínculos criados pelo backfill e reverter `is_superadmin`
+para `false` nos profiles que o backfill marcou, sem apagar o catálogo nem vínculos/flags que
+eventualmente tenham sido atribuídos depois por outro fluxo. Antes do backfill, registrar seu
+conjunto de linhas e de profiles marcados como superadmin (ou usar um marcador de origem na
+migration) para que a reversão não dependa de inferir o que pertencia a ele.
 
 **Etapa A3 — Helper único no app**
 - Criar `src/lib/auth/permissoes.ts` com `exigirPermissao(permissao)` e
@@ -200,8 +239,8 @@ que o sistema respeita exatamente essa combinação.
 - Dropar a coluna `profiles.papel` e o enum `papel_usuario`.
 
 **Pré-condição e rollback D2**: antes do drop, criar e validar um snapshot persistente de
-`profiles.id` + `profiles.papel` (incluindo `diretoria` separado de `admin`, já que ambos viram
-`rh.admin` no mapeamento) e mantê-lo até o fim do período de observação. Preparar uma migration
+`profiles.id` + `profiles.papel` (incluindo `is_superadmin`, já que `admin` virou esse flag e
+não uma linha em `profile_permissoes`) e mantê-lo até o fim do período de observação. Preparar uma migration
 inversa que recria o enum e a coluna, restaura os valores do snapshot e restaura as funções/
 policies que dependam de `papel`, se houver. Se D2 apresentar problema, reverter também o deploy
 da aplicação para a última versão compatível com a coluna e executar essa migration inversa.
