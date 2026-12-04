@@ -42,7 +42,11 @@ async function notificarGerentesDaUnidade(
       })
     );
     await notificarComLog("enviar push de vaga pendente ao gerente", () =>
-      enviarPush(gerenteId, { titulo: params.titulo, mensagem: params.mensagem, url: "/vagas" })
+      enviarPush(gerenteId, {
+        titulo: params.titulo,
+        mensagem: params.mensagem,
+        url: `/aprovacoes?vaga=${params.vagaId}`,
+      })
     );
   }
 }
