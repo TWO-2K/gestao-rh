@@ -243,10 +243,10 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "notificacao_tipo_config_atualizado_por_fkey"
+            foreignKeyName: "notificacao_tipo_config_atualizado_por_colaborador_fkey"
             columns: ["atualizado_por"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "colaboradores"
             referencedColumns: ["id"]
           },
         ]

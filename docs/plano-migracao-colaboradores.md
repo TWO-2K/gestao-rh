@@ -63,12 +63,28 @@ a autoria corretamente e evitando o mesmo problema nas próximas etapas.
 dry-run do rollback reconstruiu o `profile.id` original) e via UI real (trocar o logo em
 Configurações, confirmar toast e gravação de `logo_atualizado_por`/`logo_atualizado_em`).
 
-## Etapa 2 — `notificacao_tipo_config.atualizado_por` (risco baixo)
+## Etapa 2 — `notificacao_tipo_config.atualizado_por` (risco baixo) ✅ Concluída em 2026-12-04
 
 Consumidores: `src/lib/actions/notificacoes.ts`, migration
 `20261125000011_notificacao_tipo_config.sql`. Mesmo procedimento da Etapa 1.
 
-**Teste**: alterar uma configuração de tipo de notificação pela UI.
+1. Migration (`20261204030000_notificacao_tipo_config_colaborador.sql`): coluna nova
+   `atualizado_por_colaborador uuid references colaboradores(id)` → backfill (`select
+   colaborador_id from profiles where id = notificacao_tipo_config.atualizado_por`) → drop da
+   coluna antiga → rename da nova. Rollback pronto (testado via dry-run antes de aplicar em
+   produção, não executado) em
+   `supabase/rollbacks/20261204030000_rollback_notificacao_tipo_config_colaborador.sql`.
+2. `notificacoes.ts` ajustado: `exigirAdmin()` passou a selecionar `papel, colaborador_id` e
+   retornar `colaboradorId` (com guarda de erro se ausente); `alterarTipoNotificacaoAtivo`
+   grava `atualizado_por: guard.colaboradorId` em vez de `guard.userId`.
+3. Tipos regenerados (`npm run db:types`): `Relationships` de `notificacao_tipo_config` passou
+   a referenciar `colaboradores`.
+
+**Teste**: validado via query somente leitura (snapshot das 6 linhas existentes antes da
+migration, backfill resolveu todas para o colaborador certo, dry-run do rollback reconstruiu
+o `profile.id` original em todas) e via UI real (alternar "SLA da vaga vencendo" em
+Configurações, confirmar gravação de `atualizado_por`/`atualizado_em` e depois restaurar o
+estado original).
 
 ## Etapa 3 — `historico_status.alterado_por` (risco médio)
 

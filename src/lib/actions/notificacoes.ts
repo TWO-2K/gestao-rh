@@ -13,14 +13,17 @@ async function exigirAdmin() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("papel")
+    .select("papel, colaborador_id")
     .eq("id", user.id)
     .single();
 
   if (profile?.papel !== "admin") {
     return { error: "Sem permissão" } as const;
   }
-  return { error: null, userId: user.id } as const;
+  if (!profile.colaborador_id) {
+    return { error: "Usuário administrador sem colaborador vinculado." } as const;
+  }
+  return { error: null, colaboradorId: profile.colaborador_id } as const;
 }
 
 export async function alterarTipoNotificacaoAtivo(tipo: TipoNotificacao, ativo: boolean) {
@@ -32,7 +35,7 @@ export async function alterarTipoNotificacaoAtivo(tipo: TipoNotificacao, ativo: 
     {
       tipo,
       ativo,
-      atualizado_por: guard.userId,
+      atualizado_por: guard.colaboradorId,
       atualizado_em: new Date().toISOString(),
     },
     { onConflict: "tipo" }
